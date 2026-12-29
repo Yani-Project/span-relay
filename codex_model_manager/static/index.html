@@ -1,0 +1,834 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="manager-token" content="__MANAGER_TOKEN__">
+  <title>Span Relay</title>
+  <link rel="stylesheet" href="/static/app.css?v=0.17.10">
+</head>
+<body>
+  <div id="boot" class="boot">
+    <div class="boot-logo" aria-hidden="true">
+  <img src="/static/logo.png?v=0.17.10" alt="">
+    </div>
+    <div>
+      <strong>Span Relay</strong>
+      <span>正在读取配置…</span>
+    </div>
+  </div>
+
+  <div id="app" class="app-shell" hidden>
+    <aside class="shell-sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-logo" aria-hidden="true">
+          <img src="/static/logo.png?v=0.17.10" alt="">
+        </div>
+        <div class="brand-copy">
+          <div class="brand-title">
+            <strong>Span Relay</strong>
+            <span class="brand-badge">体验版</span>
+          </div>
+          <span class="brand-subtitle">本地 AI 模型桥接</span>
+        </div>
+      </div>
+
+      <div class="sidebar-group">
+        <span class="sidebar-group-label">模型</span>
+        <nav class="sidebar-nav" aria-label="模型设置">
+          <button class="nav-item" type="button" data-page="models">
+            <span class="nav-icon" aria-hidden="true">◇</span>
+            <span>模型</span>
+          </button>
+          <button class="nav-item" type="button" data-page="providers">
+            <span class="nav-icon" aria-hidden="true">◎</span>
+            <span>服务商</span>
+          </button>
+          <button class="nav-item" type="button" data-page="usage">
+            <span class="nav-icon" aria-hidden="true">▥</span>
+            <span>用量统计</span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="sidebar-spacer"></div>
+      <div class="sidebar-bottom">
+        <button id="environmentCheckBtn" class="sidebar-env-entry" type="button" title="点击重新检测 Codex 与 WorkBuddy 环境">
+          <span class="env-icon" aria-hidden="true">
+            <svg viewBox="0 0 18 18">
+              <rect x="2.2" y="3" width="13.6" height="12" rx="2.4"></rect>
+              <path d="m5.3 7 2 2-2 2M9.3 11h3.4"></path>
+            </svg>
+          </span>
+          <span class="env-copy">
+            <strong>环境检测</strong>
+            <small id="codexEnvText">正在检测 Codex…</small>
+            <small id="workbuddyEnvText" class="env-subline">正在检测 WorkBuddy…</small>
+          </span>
+          <i id="codexEnvDot" class="env-dot checking" aria-hidden="true"></i>
+        </button>
+        <button class="nav-item sidebar-sponsor-entry" type="button" data-page="sponsor">
+          <span class="nav-icon sponsor-nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+            </svg>
+          </span>
+          <span>赞助与支持</span>
+        </button>
+        <button class="nav-item sidebar-help-entry" type="button" data-page="help">
+          <span class="nav-icon help-nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 18 18">
+              <circle cx="9" cy="9" r="6.5"></circle>
+              <path d="M6.9 6.9a2.1 2.1 0 1 1 3 1.9c-.6.4-.9.8-.9 1.5"></path>
+              <path d="M9 12.8v.2"></path>
+            </svg>
+          </span>
+          <span>帮助与反馈</span>
+        </button>
+        <button class="nav-item sidebar-settings-entry" type="button" data-page="settings">
+          <span class="nav-icon settings-gear" aria-hidden="true">
+            <svg viewBox="0 0 18 18">
+              <path d="M7.6 1.8h2.8l.4 1.8 1.3.8 1.7-.7 1.4 2.4-1.3 1.3v1.6l1.3 1.3-1.4 2.4-1.7-.7-1.3.8-.4 1.8H7.6L7.2 12.9l-1.3-.8-1.7.7-1.4-2.4 1.3-1.3V7.5L2.8 6.2l1.4-2.4 1.7.7 1.3-.8.4-1.9Z"></path>
+              <circle cx="9" cy="9" r="2.1"></circle>
+            </svg>
+          </span>
+          <span>设置</span>
+        </button>
+      </div>
+    </aside>
+
+    <div class="shell-main">
+      <header class="topbar">
+        <div class="topbar-title">
+          <strong id="pageTitle">模型</strong>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <section id="modelsPage" class="page-section">
+          <div class="page-heading">
+            <div>
+              <h1>模型</h1>
+              <p>管理 Span Relay 提供给 Codex 的模型。启用后的模型会出现在 Codex 模型选择器中。</p>
+            </div>
+          </div>
+
+          <div class="codex-publish-panel">
+            <div class="codex-publish-copy">
+              <span class="codex-publish-logo" aria-hidden="true">
+                <img src="/static/codex-logo.png?v=0.17.10" alt="">
+              </span>
+              <div>
+                <strong>Codex 配置发布</strong>
+                <p>将当前桥接配置写入 Codex，写入后自动重启客户端使模型列表生效。</p>
+              </div>
+            </div>
+            <span id="saveState" class="save-state">读取中</span>
+            <div class="codex-publish-actions">
+              <button id="restoreBtn" class="codex-restore-btn" type="button">恢复 ChatGPT 配置</button>
+              <button id="saveBtn" class="codex-draft-btn" type="button">保存草稿</button>
+              <button id="applyBtn" class="codex-apply-btn" type="button">
+                <img src="/static/codex-logo.png?v=0.17.10" alt="" aria-hidden="true">
+                保存并应用桥配置至 Codex
+              </button>
+            </div>
+          </div>
+
+          <div class="settings-section">
+            <div class="settings-section-head">
+              <div>
+                <h2>模型列表</h2>
+              </div>
+            </div>
+            <div class="settings-toolbar">
+              <div class="toolbar-search">
+                <span class="search-icon" aria-hidden="true">⌕</span>
+                <input id="modelSearch" type="search" autocomplete="off"
+                  placeholder="搜索模型名称、模型标识或服务商"
+                  aria-label="搜索模型">
+                <button id="clearSearchBtn" class="search-clear" type="button"
+                  aria-label="清除搜索" hidden>×</button>
+              </div>
+              <div class="filter-tabs" role="tablist" aria-label="模型筛选项">
+                <button class="filter-tab active" type="button" data-filter="all">全部</button>
+                <button class="filter-tab" type="button" data-filter="enabled">已启用</button>
+                <button class="filter-tab" type="button" data-filter="disabled">已停用</button>
+                <button class="filter-tab" type="button" data-filter="unverified">待测试</button>
+              </div>
+            </div>
+            <div id="catalogList" class="catalog-list"></div>
+            <div id="catalogEmpty" class="empty-state compact" hidden>
+              <h3>还没有第三方模型</h3>
+              <p>先到“服务商”中添加并保存模型，重启 Span Relay 后会自动强制测试。</p>
+              <button id="goProvidersBtn" class="btn btn-secondary" type="button">前往服务商</button>
+            </div>
+          </div>
+
+        </section>
+
+        <section id="providersPage" class="page-section" hidden>
+          <div class="page-heading">
+            <div>
+              <h1>服务商</h1>
+              <p>管理系统集成服务商，并连接自定义第三方服务商。</p>
+            </div>
+          </div>
+
+          <div class="settings-section">
+            <div class="settings-section-head">
+              <div>
+                <h2>系统集成服务商</h2>
+                <p>由 Span Relay 管理的本机集成能力，自动同步客户端环境。</p>
+              </div>
+            </div>
+            <div id="systemProviderList" class="provider-list"></div>
+          </div>
+
+          <div class="settings-section">
+            <div class="settings-section-head">
+              <div>
+                <h2>自定义第三方服务商</h2>
+                <p id="providerStats">—</p>
+              </div>
+              <button id="addProviderBtn" class="btn btn-secondary" type="button">＋ 添加服务商</button>
+            </div>
+            <div id="providerList" class="provider-list"></div>
+            <div id="providersEmpty" class="empty-state compact" hidden>
+              <h3>还没有自定义服务商</h3>
+              <p>添加一个支持 Responses API 的第三方上游。</p>
+              <button id="emptyAddBtn" class="btn btn-primary" type="button">添加服务商</button>
+            </div>
+          </div>
+
+          <div id="runtimeNotice" class="notice-row" hidden>
+            <span class="notice-dot"></span>
+            <div>
+              <strong>现有模型尚未验证</strong>
+              <p>从旧配置导入的模型会在下一次启动 Span Relay 时统一进行强制测试。</p>
+            </div>
+          </div>
+        </section>
+
+        <section id="usagePage" class="page-section" hidden>
+          <div class="page-heading usage-page-heading">
+            <div>
+              <h1>用量统计</h1>
+              <p>统计经 Span Relay 实际转发到上游的模型调用，并可在最近调用中查看请求与回复。对话内容仅保存在本机，不会记录 API Key。</p>
+            </div>
+          </div>
+
+          <div class="usage-filter-bar" aria-label="用量统计筛选">
+            <div class="usage-filter-group">
+              <div class="usage-date-field">
+                <svg class="usage-date-icon" viewBox="0 0 16 16" aria-hidden="true">
+                  <rect x="2" y="3.5" width="12" height="10.5" rx="2"></rect>
+                  <path d="M5 2v3M11 2v3M2 6.5h12"></path>
+                </svg>
+                <label class="usage-date-segment">
+                  <span id="usageStartDisplay">选择日期</span>
+                  <input id="usageStartDate" type="date" aria-label="开始日期">
+                </label>
+                <span class="usage-date-separator" aria-hidden="true">—</span>
+                <label class="usage-date-segment">
+                  <span id="usageEndDisplay">选择日期</span>
+                  <input id="usageEndDate" type="date" aria-label="结束日期">
+                </label>
+              </div>
+              <div class="usage-model-filter">
+                <svg class="usage-model-filter-icon" viewBox="0 0 16 16" aria-hidden="true">
+                  <circle cx="7" cy="7" r="4.3"></circle>
+                  <path d="m10.3 10.3 3.2 3.2"></path>
+                </svg>
+                <input id="usageModelFilter" type="search" placeholder="筛选模型名称" aria-label="筛选模型名称" autocomplete="off" spellcheck="false">
+                <button id="clearUsageModelFilterBtn" class="usage-model-filter-clear" type="button" aria-label="清除模型筛选" title="清除模型筛选" hidden>×</button>
+              </div>
+              <button id="applyUsageRangeBtn" class="usage-search-btn" type="button">
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                  <circle cx="7" cy="7" r="4.3"></circle>
+                  <path d="m10.3 10.3 3.2 3.2"></path>
+                </svg>
+                <span>搜索</span>
+              </button>
+            </div>
+            <div class="usage-filter-group usage-filter-options">
+              <div class="usage-segmented" role="tablist" aria-label="快捷日期范围">
+                <button class="usage-segment" type="button" data-usage-quick="7">近 7 天</button>
+                <button class="usage-segment active" type="button" data-usage-quick="30">近 30 天</button>
+                <button class="usage-segment" type="button" data-usage-quick="all">全部</button>
+              </div>
+              <button id="refreshUsageBtn" class="usage-refresh-btn" type="button">
+                <span class="refresh-icon" aria-hidden="true">↻</span>
+                <span id="refreshUsageText">刷新</span>
+              </button>
+              <button id="clearUsageBtn" class="usage-clear-btn" type="button">清空统计</button>
+            </div>
+          </div>
+
+          <div class="usage-summary-grid">
+            <article class="usage-stat-card">
+              <span>模型调用</span>
+              <strong id="usageRequests">0</strong>
+              <small id="usageRequestsDetail">尚无记录</small>
+            </article>
+            <article class="usage-stat-card featured">
+              <span>总 Token</span>
+              <strong id="usageTotalTokens">0</strong>
+              <small>输入与输出合计</small>
+            </article>
+            <article class="usage-stat-card">
+              <span>输入 Token</span>
+              <strong id="usageInputTokens">0</strong>
+              <small id="usageCachedTokens">其中缓存 0</small>
+            </article>
+            <article class="usage-stat-card">
+              <span>输出 Token</span>
+              <strong id="usageOutputTokens">0</strong>
+              <small id="usageReasoningTokens">其中推理 0</small>
+            </article>
+          </div>
+
+          <div class="usage-chart-grid">
+            <article class="usage-chart-card">
+              <div class="usage-chart-head">
+                <div>
+                  <h3>API 请求次数</h3>
+                  <p id="usageRequestsChartTotal">0 次</p>
+                </div>
+                <span id="usageRangeLabel">近 30 天</span>
+              </div>
+              <div id="usageRequestsChart" class="usage-chart" role="img" aria-label="每日 API 请求次数柱状图"></div>
+            </article>
+            <article class="usage-chart-card">
+              <div class="usage-chart-head">
+                <div>
+                  <h3>Tokens</h3>
+                  <p id="usageTokensChartTotal">0</p>
+                </div>
+                <span>每日总 Token</span>
+              </div>
+              <div id="usageTokensChart" class="usage-chart" role="img" aria-label="每日 Token 消耗柱状图"></div>
+            </article>
+          </div>
+
+          <div class="settings-section">
+            <div class="settings-section-head">
+              <div>
+                <h2>各模型消耗</h2>
+                <p>按服务商和上游模型标识汇总，名称显示最近一次调用时的配置。</p>
+              </div>
+            </div>
+            <div class="usage-table-wrap">
+              <table class="usage-table">
+                <thead>
+                  <tr>
+                    <th>模型</th>
+                    <th>调用</th>
+                    <th>输入</th>
+                    <th>输出</th>
+                    <th>总 Token</th>
+                    <th>最近使用</th>
+                  </tr>
+                </thead>
+                <tbody id="usageModelsBody"></tbody>
+              </table>
+              <div id="usageModelsEmpty" class="empty-state compact" hidden>
+                <h3>还没有模型消耗记录</h3>
+                <p>从 Codex 发起一次模型请求后，这里会显示该模型累计使用的 Token。</p>
+              </div>
+            </div>
+          </div>
+
+          <div id="usageRecentSection" class="settings-section">
+            <div class="settings-section-head">
+              <div>
+                <h2>最近调用</h2>
+                <p>每页最多显示 50 条记录，可翻页查看全部历史调用。上游未返回 usage 时调用次数仍会记录，Token 显示为 0。</p>
+              </div>
+              <button id="clearUsageRecordsBtn" class="usage-records-clear-btn" type="button">删除全部调用记录</button>
+            </div>
+            <div id="usageRecentList" class="usage-recent-list"></div>
+            <div id="usageRecentEmpty" class="inline-empty" hidden>当前筛选条件下没有调用记录。</div>
+            <div id="usagePagination" class="usage-pagination" hidden>
+              <span id="usagePaginationInfo" class="usage-pagination-info"></span>
+              <div class="usage-pagination-controls">
+                <button id="usagePrevPageBtn" class="usage-page-btn" type="button">上一页</button>
+                <button id="usageNextPageBtn" class="usage-page-btn" type="button">下一页</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="sponsorPage" class="page-section" hidden>
+          <div class="page-heading">
+            <div>
+              <h1>赞助与支持</h1>
+              <p>如果 Span Relay 对你有帮助，欢迎扫码赞赏，支持项目持续维护与更新。</p>
+            </div>
+          </div>
+
+          <section class="settings-card sponsor-card">
+            <div class="sponsor-card-body">
+              <div class="sponsor-code-frame">
+                <img id="sponsorCodeImage" src="/static/sponsor-code.jpg?v=0.17.10" alt="Yani 的微信赞赏码" width="320" height="320">
+              </div>
+              <div class="sponsor-copy">
+                <span class="sponsor-eyebrow">微信赞赏</span>
+                <h2>Yani 的赞赏码</h2>
+                <p>打开微信“扫一扫”，扫描二维码即可赞赏。</p>
+                <p class="sponsor-note">赞赏完全自愿，感谢每一份支持。赞助不影响 Span Relay 的任何功能。</p>
+              </div>
+            </div>
+          </section>
+        </section>
+
+        <section id="helpPage" class="page-section" hidden>
+          <div class="page-heading">
+            <div>
+              <h1>帮助与反馈</h1>
+              <p>查看 Span Relay 使用文档，或通过邮件反馈问题与建议。</p>
+            </div>
+          </div>
+
+          <div class="system-settings-layout">
+            <aside class="settings-submenu" aria-label="帮助与反馈分类">
+              <span>支持</span>
+              <button class="active" type="button" data-help-panel="docs" aria-controls="helpDocsPanel">
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="M2.5 3.2h4.1c.8 0 1.4.6 1.4 1.4v8.2c0-.8-.6-1.4-1.4-1.4H2.5V3.2ZM13.5 3.2H9.4c-.8 0-1.4.6-1.4 1.4v8.2c0-.8.6-1.4 1.4-1.4h4.1V3.2Z"></path>
+                </svg>
+                帮助文档
+              </button>
+              <button type="button" data-help-panel="feedback" aria-controls="helpFeedbackPanel">
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                  <rect x="2.2" y="3.8" width="11.6" height="8.4" rx="1.4"></rect>
+                  <path d="m2.7 4.6 5.3 4 5.3-4"></path>
+                </svg>
+                问题反馈
+              </button>
+            </aside>
+
+            <div class="system-settings-content">
+              <section id="helpDocsPanel" class="settings-card settings-panel" data-help-content="docs">
+                <div class="settings-card-head">
+                  <div>
+                    <h2>帮助文档</h2>
+                    <p>通过腾讯文档查看 Span Relay 的图文使用说明、配置步骤与常见问题。</p>
+                  </div>
+                </div>
+                <div class="help-content-body help-preview-body">
+                  <div class="help-preview-toolbar">
+                    <div class="help-preview-meta">
+                      <span class="help-preview-badge">在线预览</span>
+                      <code id="helpDocsUrl" class="help-preview-url" data-no-translate>https://docs.qq.com/aio/DVEpzd1J2UndkZ2NO</code>
+                    </div>
+                    <div class="help-preview-actions">
+                      <button id="reloadHelpDocsBtn" class="help-action-btn" type="button">刷新预览</button>
+                      <button class="help-action-btn" type="button" data-copy-target="helpDocsUrl">复制链接</button>
+                    </div>
+                  </div>
+                  <div class="help-preview-frame-wrap">
+                    <iframe id="helpDocsFrame" class="help-doc-frame" src="https://docs.qq.com/aio/DVEpzd1J2UndkZ2NO" title="Span Relay 使用说明在线预览" loading="lazy" referrerpolicy="no-referrer" allowfullscreen></iframe>
+                  </div>
+                  <p class="help-preview-note">预览内容来自腾讯文档，需要网络连接。</p>
+                </div>
+              </section>
+
+              <section id="helpFeedbackPanel" class="settings-card settings-panel" data-help-content="feedback" hidden>
+                <div class="settings-card-head">
+                  <div>
+                    <h2>问题反馈</h2>
+                    <p>发送邮件至以下邮箱，邮件主题请使用“SpanRelay问题反馈”。</p>
+                  </div>
+                </div>
+                <div class="help-content-body">
+                  <div class="help-info-list">
+                    <div class="help-info-row">
+                      <span class="help-info-label">收件邮箱</span>
+                      <div class="help-info-value">
+                        <a id="feedbackEmail" href="mailto:xuyaning10041@outlook.com" data-no-translate>xuyaning10041@outlook.com</a>
+                        <button class="help-copy-btn" type="button" data-copy-target="feedbackEmail">复制</button>
+                      </div>
+                    </div>
+                    <div class="help-info-row">
+                      <span class="help-info-label">邮件主题</span>
+                      <div class="help-info-value">
+                        <code id="feedbackSubject" data-no-translate>SpanRelay问题反馈</code>
+                        <button class="help-copy-btn" type="button" data-copy-target="feedbackSubject">复制</button>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="help-feedback-actions">
+                    <a class="help-action-btn primary" href="mailto:xuyaning10041@outlook.com?subject=SpanRelay%E9%97%AE%E9%A2%98%E5%8F%8D%E9%A6%88">撰写反馈邮件</a>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+        </section>
+
+        <section id="settingsPage" class="page-section" hidden>
+          <div class="page-heading">
+            <div>
+              <h1>设置</h1>
+              <p>管理 Span Relay 管理台的系统偏好。设置保存在本机，不需要应用到 Codex。</p>
+            </div>
+          </div>
+
+          <div class="system-settings-layout">
+            <aside class="settings-submenu" aria-label="设置分类">
+              <span>系统</span>
+              <button class="active" type="button" data-settings-panel="language" aria-controls="languageSettingsPanel">
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                  <circle cx="8" cy="8" r="6.2"></circle>
+                  <path d="M2.2 8h11.6M8 1.8c2 1.8 3 3.8 3 6.2s-1 4.4-3 6.2M8 1.8C6 3.6 5 5.6 5 8s1 4.4 3 6.2"></path>
+                </svg>
+                系统设置
+              </button>
+              <span class="settings-submenu-group">模型配置</span>
+              <button type="button" data-settings-panel="config-transfer" aria-controls="configTransferSettingsPanel">
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="M5 2.5v7M2.6 7.3 5 9.7l2.4-2.4M11 13.5v-7M8.6 8.7 11 6.3l2.4 2.4"></path>
+                </svg>
+                导出与导入
+              </button>
+            </aside>
+
+            <div class="system-settings-content">
+              <section id="languageSettingsPanel" class="settings-card settings-panel" data-settings-content="language">
+                <div class="settings-card-head">
+                  <div>
+                    <h2>语言</h2>
+                    <p>选择管理台界面使用的显示语言。</p>
+                  </div>
+                </div>
+                <div class="setting-row">
+                  <div>
+                    <strong>界面语言</strong>
+                    <small>修改后立即生效，并保存在当前本机。</small>
+                  </div>
+                  <label class="settings-select-control">
+                    <select id="languageSelect" aria-label="界面语言">
+                      <option value="zh-CN" data-no-translate>简体中文</option>
+                      <option value="zh-TW" data-no-translate>繁體中文</option>
+                      <option value="en" data-no-translate>English</option>
+                      <option value="ja" data-no-translate>日本語</option>
+                    </select>
+                    <span aria-hidden="true">⌄</span>
+                  </label>
+                </div>
+                <div id="languageSaveHint" class="settings-save-hint">当前语言：简体中文</div>
+                <div class="setting-row version-row">
+                  <div>
+                    <strong>系统版本</strong>
+                    <small>当前正在运行的 Span Relay 版本。</small>
+                  </div>
+                  <span id="systemVersionLabel" class="setting-value">—</span>
+                </div>
+              </section>
+
+              <section id="configTransferSettingsPanel" class="settings-card settings-panel config-transfer-card" data-settings-content="config-transfer" hidden>
+                <div class="settings-card-head">
+                  <div>
+                    <h2>模型配置导出与导入</h2>
+                    <p>迁移服务商、模型、API Key、Token 额度和自动调度顺序。</p>
+                  </div>
+                </div>
+                <div class="config-transfer-body">
+                  <div class="config-transfer-actions">
+                    <button id="exportConfigBtn" class="config-transfer-btn primary" type="button">
+                      <svg viewBox="0 0 16 16" aria-hidden="true">
+                        <path d="M8 2.5v7.2M5.2 7.1 8 9.9l2.8-2.8M3 13h10"></path>
+                      </svg>
+                      导出模型配置 JSON
+                    </button>
+                    <button id="importConfigBtn" class="config-transfer-btn" type="button">
+                      <svg viewBox="0 0 16 16" aria-hidden="true">
+                        <path d="M8 10V2.8M5.2 5.6 8 2.8l2.8 2.8M3 13h10"></path>
+                      </svg>
+                      导入模型配置
+                    </button>
+                    <input id="configImportInput" type="file" accept=".json,application/json" hidden>
+                  </div>
+                  <div class="config-key-warning">
+                    <svg viewBox="0 0 18 18" aria-hidden="true">
+                      <path d="M9 2.2 16 15H2L9 2.2Z"></path>
+                      <path d="M9 7v3.3M9 12.6v.2"></path>
+                    </svg>
+                    <div>
+                      <strong>导出的 JSON 包含明文 API Key</strong>
+                      <span>请只保存在可信位置，不要公开分享。导入会覆盖当前服务商、模型和 Key，并在下次重启 Span Relay 时重新强制测试。</span>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+        </section>
+      </main>
+
+    </div>
+  </div>
+
+  <!-- 服务商配置弹窗 -->
+  <div id="providerModal" class="modal-layer" hidden>
+    <div class="modal-backdrop" data-close="provider"></div>
+    <section class="modal-dialog provider-dialog" role="dialog" aria-modal="true" aria-labelledby="providerModalTitle">
+      <header class="modal-header">
+        <div>
+          <h2 id="providerModalTitle">添加服务商</h2>
+          <p>配置 Responses API 端点和鉴权信息。</p>
+        </div>
+        <button class="modal-close" type="button" data-close="provider" aria-label="关闭">×</button>
+      </header>
+      <div class="modal-body">
+        <div class="form-row">
+          <label class="field">
+            <span>服务商名称</span>
+            <input id="providerName" type="text" maxlength="80" autocomplete="off" placeholder="例如 DeepSeek">
+          </label>
+        </div>
+        <div class="form-row">
+          <label class="field">
+            <span>API Base URL</span>
+            <input id="providerUrl" type="url" maxlength="2048" autocomplete="off" spellcheck="false" placeholder="https://api.example.com">
+            <small id="providerUrlHelp">必须填写完整的 Responses API 地址，并以 /responses 结尾；Span Relay 不会自动补全路径。</small>
+            <em id="providerUrlError" class="field-error" hidden></em>
+          </label>
+        </div>
+        <div class="form-row">
+          <label for="providerKey" class="field-label">API Key</label>
+          <div class="secret-control">
+            <input id="providerKey" type="password" maxlength="8192" autocomplete="new-password" spellcheck="false" placeholder="sk-…">
+            <button id="toggleKeyBtn" class="secret-toggle" type="button">显示</button>
+          </div>
+          <div class="key-meta">
+            <small id="keyHelp">Span Relay 使用 Bearer 鉴权调用该上游。</small>
+            <button id="clearKeyBtn" class="text-danger" type="button" hidden>移除密钥</button>
+          </div>
+        </div>
+
+        <div class="modal-section-head">
+          <div>
+            <h3>模型</h3>
+            <p>模型必须完成配置并通过测试后才能保存。</p>
+          </div>
+          <button id="modalAddModelBtn" class="btn btn-small btn-secondary" type="button">＋ 添加模型</button>
+        </div>
+        <div id="modalModelList" class="modal-model-list"></div>
+        <div id="modalModelsEmpty" class="inline-empty" hidden>还没有模型。</div>
+      </div>
+      <footer class="modal-footer">
+        <button id="deleteProviderBtn" class="btn btn-danger-ghost" type="button">移除服务商</button>
+        <span class="footer-spacer"></span>
+        <button class="btn btn-secondary" type="button" data-close="provider">取消</button>
+        <button id="finishProviderBtn" class="btn btn-primary" type="button">完成</button>
+      </footer>
+    </section>
+  </div>
+
+  <!-- 自动调度配置弹窗 -->
+  <div id="autoDispatchModal" class="modal-layer" hidden>
+    <div class="modal-backdrop" data-close="auto"></div>
+    <section class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="autoDispatchTitle">
+      <header class="modal-header">
+        <div>
+          <h2 id="autoDispatchTitle">系统默认服务商 · 自动调度</h2>
+          <p>按列表从上到下调用模型。前一个模型成功后立即停止；无额度时自动切换下一个。</p>
+        </div>
+        <button class="modal-close" type="button" data-close="auto" aria-label="关闭">×</button>
+      </header>
+      <div class="modal-body">
+        <div class="auto-add-row">
+          <label class="field">
+            <span>添加其他服务商的模型</span>
+            <select id="autoTargetSelect"></select>
+          </label>
+          <button id="addAutoRouteBtn" class="btn btn-secondary" type="button">添加到调度</button>
+        </div>
+        <div class="auto-help-row">
+          <span>当前只列出已启用且测试通过的模型。可在模型弹窗中为每个模型设置 Token 可用额度。</span>
+        </div>
+        <div id="autoRouteList" class="auto-route-list"></div>
+        <div id="autoRouteEmpty" class="inline-empty" hidden>还没有添加调度模型。</div>
+      </div>
+      <footer class="modal-footer">
+        <span class="footer-hint">顺序越靠前，越优先调用。</span>
+        <span class="footer-spacer"></span>
+        <button class="btn btn-secondary" type="button" data-close="auto">取消</button>
+        <button id="saveAutoDispatchBtn" class="btn btn-primary" type="button">完成</button>
+      </footer>
+    </section>
+  </div>
+
+  <!-- 模型配置与测试弹窗 -->
+  <div id="modelModal" class="modal-layer modal-layer-top" hidden>
+    <div class="modal-backdrop" data-close="model"></div>
+    <section class="modal-dialog model-dialog" role="dialog" aria-modal="true" aria-labelledby="modelModalTitle">
+      <header class="modal-header">
+        <div>
+          <h2 id="modelModalTitle">添加模型</h2>
+          <p id="modelModalProvider">—</p>
+        </div>
+        <button class="modal-close" type="button" data-close="model" aria-label="关闭">×</button>
+      </header>
+      <div class="modal-body">
+        <div class="form-grid two-columns">
+          <label class="field">
+            <span>模型标识</span>
+            <input id="modelPublicId" type="text" maxlength="200" autocomplete="off" spellcheck="false" placeholder="例如 deepseek-flash">
+            <small>作为上游 API 的 <code>model</code> 参数。Codex 模型标识会由服务商名称、模型名称和模态类型自动生成。</small>
+          </label>
+          <label class="field">
+            <span>模型名称</span>
+            <input id="modelDisplayName" type="text" maxlength="120" autocomplete="off" placeholder="留空则使用模型标识">
+          </label>
+          <label class="field">
+            <span>上下文窗口</span>
+            <input id="modelContextWindow" type="number" min="4096" max="10000000" step="1024" value="128000">
+          </label>
+          <label class="field">
+            <span>模态类型</span>
+            <select id="modelModality">
+              <option value="text">纯文本</option>
+              <option value="text_image">图文</option>
+            </select>
+          </label>
+          <label class="field quota-field">
+            <span>Token 可用额度</span>
+            <div class="quota-control">
+              <input id="modelTokenQuota" type="number" min="0" max="1000000000000000" step="1000" autocomplete="off" placeholder="留空表示不限额度">
+              <button id="resetQuotaBtn" class="btn btn-secondary btn-small" type="button" hidden>重置已用</button>
+            </div>
+            <small id="modelQuotaHelp">留空表示不限额度。设置后按该周期内上游返回的总 Token 扣减，剩余为 0 时标记为“无额度”。</small>
+          </label>
+        </div>
+
+        <div class="startup-test-note">
+          <strong>开启模型时检测</strong>
+          <span>模型保存后默认关闭；在模型列表中开启模型时会弹窗检测，检测通过后开启成功，检测失败则保持关闭。</span>
+        </div>
+
+        <div class="test-panel">
+          <div class="test-panel-head">
+            <div>
+              <h3>测试请求</h3>
+              <p>发送到 <code id="modelTestEndpoint">—</code></p>
+            </div>
+            <button id="sendTestBtn" class="btn btn-primary btn-small" type="button">发送测试请求</button>
+          </div>
+          <div class="test-grid">
+            <div class="request-doc-pane">
+              <div class="api-protocol-bar">
+                <strong>Responses API</strong>
+                <small>仅支持 Responses API</small>
+              </div>
+              <div class="code-language-tabs" role="tablist" aria-label="请求示例语言">
+                <span class="code-language-tab active">cURL</span>
+              </div>
+              <pre id="testRequestCode" class="request-doc-code"></pre>
+              <div class="sent-block sent-block-light">
+                <span>Span Relay 实际发送内容</span>
+                <pre id="testRequestSent">发送测试请求后显示</pre>
+              </div>
+            </div>
+            <div class="code-pane response-pane">
+              <div class="code-pane-head">
+                <span>返回内容</span>
+                <small id="testResponseMeta">尚未发送</small>
+              </div>
+              <pre id="testResponseBody" class="response-body">发送测试请求后，这里会显示上游返回的状态和内容。</pre>
+            </div>
+          </div>
+          <div id="testResultBanner" class="test-result" hidden></div>
+        </div>
+      </div>
+      <footer class="modal-footer">
+        <button id="deleteModelBtn" class="btn btn-danger-ghost" type="button" hidden>移除模型</button>
+        <span id="modelSaveHint" class="footer-hint">保存后模型默认关闭，开启时会弹窗进行检测</span>
+        <span class="footer-spacer"></span>
+        <button class="btn btn-secondary" type="button" data-close="model">取消</button>
+        <button id="saveModelBtn" class="btn btn-primary" type="button" disabled>保存模型</button>
+      </footer>
+    </section>
+  </div>
+
+  <!-- 开启模型检测弹窗 -->
+  <div id="modelCheckModal" class="modal-layer modal-layer-top" hidden>
+    <div class="modal-backdrop" data-close="model-check"></div>
+    <section class="modal-dialog model-check-dialog" role="dialog" aria-modal="true" aria-labelledby="modelCheckTitle">
+      <header class="modal-header">
+        <div>
+          <h2 id="modelCheckTitle">正在检测模型</h2>
+          <p id="modelCheckSubtitle">—</p>
+        </div>
+      </header>
+      <div class="modal-body model-check-body">
+        <div id="modelCheckStatus" class="model-check-status checking">
+          <span class="model-check-indicator" aria-hidden="true"></span>
+          <div class="model-check-copy">
+            <strong id="modelCheckStatusTitle">正在发送测试请求…</strong>
+            <p id="modelCheckStatusDetail">请稍候，检测通过后将自动开启该模型。</p>
+          </div>
+        </div>
+      </div>
+      <footer class="modal-footer">
+        <span class="footer-hint">检测请求不计入模型用量统计。</span>
+        <span class="footer-spacer"></span>
+        <button id="closeModelCheckBtn" class="btn btn-primary" type="button" hidden>完成</button>
+      </footer>
+    </section>
+  </div>
+
+  <!-- 调用对话查看弹窗 -->
+  <div id="conversationModal" class="modal-layer modal-layer-top" hidden>
+    <div class="modal-backdrop" data-close="conversation"></div>
+    <section class="modal-dialog conversation-dialog" role="dialog" aria-modal="true" aria-labelledby="conversationTitle">
+      <header class="modal-header">
+        <div>
+          <h2 id="conversationTitle">查看对话</h2>
+          <p id="conversationSubtitle">—</p>
+        </div>
+        <button class="modal-close" type="button" data-close="conversation" aria-label="关闭">×</button>
+      </header>
+      <div class="modal-body conversation-modal-body">
+        <div id="conversationMeta" class="conversation-meta"></div>
+        <div id="conversationTruncated" class="conversation-truncated" hidden>
+          对话内容较长，已截断保存和显示。
+        </div>
+        <div id="conversationBodyView" class="conversation-body-grid">
+          <section class="conversation-body-pane request">
+            <header>
+              <div>
+                <span class="body-method">POST</span>
+                <strong>请求 Body</strong>
+              </div>
+              <small>application/json</small>
+            </header>
+            <pre id="conversationRequestBody" class="conversation-body-code" data-no-translate></pre>
+          </section>
+          <section class="conversation-body-pane response">
+            <header>
+              <div>
+                <span class="body-method response-method">RESPONSE</span>
+                <strong>返回 Body</strong>
+              </div>
+              <small id="conversationResponseType">—</small>
+            </header>
+            <pre id="conversationResponseBody" class="conversation-body-code" data-no-translate></pre>
+          </section>
+        </div>
+      </div>
+      <footer class="modal-footer">
+        <span class="footer-hint">请求与返回 Body 仅保存在本机 Span Relay 数据目录。</span>
+        <span class="footer-spacer"></span>
+        <button class="btn btn-secondary" type="button" data-close="conversation">关闭</button>
+      </footer>
+    </section>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <script src="/static/i18n.js?v=0.17.10"></script>
+  <script src="/static/app.js?v=0.17.10"></script>
+</body>
+</html>
