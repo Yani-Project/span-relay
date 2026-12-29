@@ -59,8 +59,8 @@ app = BUNDLE(
     icon='packaging/SpanRelay.icns',
     bundle_identifier='com.spanrelay.desktop',
     info_plist={
-        'CFBundleShortVersionString': '0.17.10',
-        'CFBundleVersion': '0.17.10',
+        'CFBundleShortVersionString': '0.17.11',
+        'CFBundleVersion': '0.17.11',
         'LSMinimumSystemVersion': '11.0',
         'LSApplicationCategoryType': 'public.app-category.developer-tools',
         'NSPrincipalClass': 'NSApplication',

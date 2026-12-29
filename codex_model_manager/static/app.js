@@ -1033,7 +1033,7 @@
                 unavailable ? " unavailable" : ""
               }" data-provider-cid="${esc(provider._cid)}">
                 <span class="provider-icon has-logo">
-                  <img src="/static/workbuddy-logo.png?v=0.17.10" alt="">
+                  <img src="/static/workbuddy-logo.png?v=0.17.11" alt="">
                 </span>
                 <div class="provider-setting-copy">
                   <strong>${esc(provider.name || "WorkBuddy")}</strong>
@@ -1059,7 +1059,7 @@
           workbuddyAvailable ? "" : " unavailable"
         }">
           <span class="provider-icon has-logo">
-            <img src="/static/workbuddy-logo.png?v=0.17.10" alt="">
+            <img src="/static/workbuddy-logo.png?v=0.17.11" alt="">
           </span>
           <div class="provider-setting-copy">
             <strong>WorkBuddy</strong>
@@ -1208,7 +1208,7 @@
         </div>
         <div class="model-setting-row auto-dispatch-row">
           <span class="provider-icon auto-dispatch-logo">
-            <img src="/static/logo.png?v=0.17.10" alt="Span Relay">
+            <img src="/static/logo.png?v=0.17.11" alt="Span Relay">
           </span>
           <div class="model-setting-copy">
             <strong>${tr(AUTO_MODEL_NAME)}</strong>

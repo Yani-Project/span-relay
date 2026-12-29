@@ -107,7 +107,7 @@ class ManagerHTTPTests(unittest.TestCase):
         self.assertIn('id="settingsPage"', html)
         self.assertIn('id="sponsorPage"', html)
         self.assertIn('data-page="sponsor"', html)
-        self.assertIn('/static/sponsor-code.jpg?v=0.17.10', html)
+        self.assertIn('/static/sponsor-code.jpg?v=0.17.11', html)
         self.assertLess(
             html.index('data-page="sponsor"'),
             html.index('data-page="help"'),
