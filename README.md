@@ -93,7 +93,8 @@ macOS 桌面版内置 Python、WebKit 原生窗口和管理台静态资源，日
 - 在“设置 → 系统设置”中可开启“开机自启动”，通过当前用户的 macOS LaunchAgent 在登录后自动启动应用。
 - 如果检测到命令行版 Span Relay 已在运行，应用会直接打开现有管理台，不会启动第二套端口。
 - 应用和命令行版共用 `~/.codex` 与 `~/.config/codex-model-manager` 数据，模型、密钥、额度和用量记录保持一致。
-- 当前构建为 Apple Silicon `arm64`，最低支持 macOS 11，使用本机临时签名，未做 Apple Developer ID 公证；如从网络传输后首次打开被 Gatekeeper 拦截，请使用右键“打开”。
+- **首次打开可能要放行一次**：当前应用使用本机临时签名（`adhoc`），没有 Apple Developer ID 签名和公证。其他电脑从网络下载后可能被 Gatekeeper 拦截，可在“系统设置 → 隐私与安全性”里点击“仍要打开”；较旧的 macOS 也可以右键应用选择“打开”。这与缺少运行环境无关，是系统对未公证应用的安全提示。应用已经内置运行所需环境，不需要另外安装 Python、Node 或开发工具。
+- 当前构建为 Apple Silicon `arm64`，最低支持 macOS 11；Intel Mac 和 Windows 无法直接运行该安装包。
 
 ## 确认 Span Relay 是否正常
 

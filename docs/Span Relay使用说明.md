@@ -21,6 +21,10 @@ Span Relay 是 Codex 的本地模型入口。Codex 只看到一个名为 **Span 
 3. 如果之前运行过旧版本，请先完全退出旧版 Span Relay。
 4. 打开 `Span Relay.app`。
 
+> **首次打开可能要放行一次**：当前应用使用本机临时签名（`adhoc`），没有 Apple Developer ID 签名和公证。其他电脑从网络下载后可能被 Gatekeeper 拦截，可在“系统设置 → 隐私与安全性”里点击“仍要打开”；较旧的 macOS 也可以右键应用选择“打开”。这与缺少运行环境无关，是系统对未公证应用的安全提示。应用已经内置运行所需环境，不需要另外安装 Python、Node 或开发工具。
+
+当前安装包只支持 Apple Silicon（`arm64`）且最低要求 macOS 11；Intel Mac 和 Windows 无法直接运行该安装包。
+
 应用只监听本机回环地址：
 
 - 管理台：`127.0.0.1:8765`
