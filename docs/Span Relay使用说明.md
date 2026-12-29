@@ -1,4 +1,4 @@
-# Span Relay 使用说明（体验版）
+# Span Relay 使用说明
 
 Span Relay 是 Codex 的本地模型入口。Codex 只看到一个名为 **Span Relay** 的服务商，Span Relay 再把请求转发到不同的上游模型服务商。
 

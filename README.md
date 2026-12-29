@@ -1,38 +1,71 @@
 # Span Relay
 
-Span Relay 是 Codex 的统一模型入口。Codex 只认识一个名为 `Span Relay` 的服务商；Span Relay 后台可以接入 DeepSeek、腾讯模型等多个第三方服务商，并按模型把请求转发给对应的上游。
+> **Codex 的统一本地模型入口：只配置一个 provider，就能在多个上游模型之间切换。**
+
+Span Relay 是一个面向 Codex 的本地优先模型网关。Codex 只认识一个名为 `Span Relay` 的服务商；上游服务商地址、API Key、模型目录和路由规则都集中保存在本机管理台，由 Span Relay 根据当前 Codex 模型把请求转发到对应上游。
+
+你可以把 DeepSeek、腾讯模型、其他兼容 Responses API 的第三方服务，以及通过本机客户端登录的 WorkBuddy 模型放进同一个 Codex 模型菜单。切换模型时不再需要改写 Codex 的多套 `model_provider`，也不需要把第三方密钥写进 Codex 配置。
 
 ```text
-Codex
+Codex（桌面端 / CLI）
   │  唯一 provider：span_relay
   ▼
-Span Relay 本机模型入口
-  ├─ DeepSeek 模型 → DeepSeek API
-  ├─ 腾讯模型     → 腾讯模型 API
-  └─ 其他模型     → 对应的第三方 Responses API
+Span Relay 本机模型入口（127.0.0.1）
+  ├─ DeepSeek 模型 → DeepSeek Responses API
+  ├─ 腾讯模型     → 腾讯模型 Responses API
+  ├─ 其他模型     → 其他兼容 Responses API 的服务
+  └─ WorkBuddy   → 本机 WorkBuddy 客户端桥接
 ```
 
-第三方服务商的地址、密钥和模型路由只保存在 Span Relay 后台，不会再写成 Codex 的多个 `model_provider`。
+## 核心特性
 
-详细的图文使用说明（含界面截图）请见 [docs/Span Relay使用说明.md](docs/Span Relay使用说明.md)。
+| 能力 | 说明 |
+| --- | --- |
+| 一个 Codex 入口 | Codex 只保留 `span_relay` 一个 provider，所有可用模型都出现在同一个模型菜单中。 |
+| 多上游按模型路由 | 每个上游独立配置 Base URL、API Key 和模型；请求按 Codex 模型标识转发到对应上游。 |
+| 本地可视化管理台 | 在浏览器或 macOS 原生窗口中管理服务商、模型、默认模型、额度和自动调度。 |
+| 用量与调用明细 | 统计调用次数、Token、耗时和成功率，并按日期、模型筛选；可查看实际请求与返回 Body。 |
+| Token 额度保护 | 为单个模型设置本地 Token 额度，耗尽后自动停用，避免继续消耗上游额度。 |
+| 自动调度 | 按顺序尝试已启用的候选模型，本地或上游额度不足时切换到下一个。 |
+| 本地优先与密钥隔离 | 服务只监听 `127.0.0.1`，第三方密钥保存在本机私有状态，不会回显到页面或写入 Codex provider 配置。 |
+| macOS 桌面体验 | 提供原生窗口、菜单栏今日用量、后台驻留、跨进程单实例锁、开机自启动和四语言界面。 |
 
-## 启动
+> 详细的图文操作说明（含界面截图、常见问题和卸载恢复）请见 **[Span Relay 使用说明](<docs/Span Relay使用说明.md>)**。
 
-要求 Python 3.9 或更高版本，不依赖第三方包。
+## 使用前须知
+
+- Span Relay 负责按模型路由并转发 Responses API 请求，不会把 Chat Completions 请求转换成 Responses；第三方上游地址必须以 `/responses` 结尾，并使用标准 `Authorization: Bearer <API Key>` 鉴权。
+- Span Relay 进程必须持续运行，Codex 才能通过它调用模型；停止进程后模型入口不可用。
+- 当前上游协议范围为 Responses API，并通过本机桥接器适配 WorkBuddy 的 Chat Completions 接口。
+- 当前桌面安装包面向 Apple Silicon（`arm64`）、macOS 11 及以上，使用本机临时签名，未做 Apple Developer ID 公证。
+- 本机状态中会保存第三方 API Key，用量账本中可能包含完整提示词、工具输出和模型回复；不要把私有数据目录、配置导出文件或用量数据库上传到公开位置。
+
+## 快速开始
+
+### 从源码运行
+
+要求 Python 3.9 或更高版本，命令行版不依赖任何第三方包。
 
 ```bash
-cd "/Users/xuyaning994outlook/Documents/ChatGPT/AI桥接Codex方案"
+git clone https://github.com/Yani-Project/span-relay.git
+cd span-relay
 python3 -m span_relay
 ```
 
-一次启动会运行两个仅限本机的服务：
+启动后会自动打开本机管理台，并同时运行两个仅限本机访问的服务：
 
 - 管理台：`http://127.0.0.1:8765/`
 - Codex 模型入口：`http://127.0.0.1:8787/v1`，实际响应接口为 `/v1/responses`
 
 默认端口被占用时会顺序尝试后续端口。转发端口确定后，管理台和生成的 Codex 配置都会使用实际地址。启动终端必须保持运行；按 `Ctrl+C` 会同时停止管理台和模型转发服务。
 
-可选参数：
+第一次使用的推荐顺序：
+
+1. 在“服务商”页面添加上游名称、完整的 Responses API 地址和 API Key，并添加模型。
+2. 在“模型”页面打开模型开关，等待最小请求的开启检测通过。
+3. 点击页面顶部的“保存并应用桥配置至 Codex”，然后完全退出并重新打开 Codex。
+
+可选的启动参数：
 
 ```bash
 python3 -m span_relay \
@@ -44,16 +77,14 @@ python3 -m span_relay \
 
 旧的 `python3 -m codex_model_manager` 入口仍然兼容。
 
-## macOS 应用
+### macOS 桌面应用
 
-仓库的 `dist/` 目录提供已经打包好的 Apple Silicon 应用：
+macOS 桌面版内置 Python、WebKit 原生窗口和管理台静态资源，日常使用不要求本机安装 Python、PyInstaller 或打开终端。源码仓库不提交二进制安装包；维护者本地打包后会在 `dist/` 生成当前版本的 Apple Silicon 安装包：
 
 - `Span Relay-0.17.15-macOS-arm64.dmg`：推荐使用。打开后将 `Span Relay.app` 拖入“应用程序”。
 - `Span Relay-0.17.15-macOS-arm64.zip`：解压后得到 `Span Relay.app`。
 
 安装后请只从 `/Applications/Span Relay.app` 启动。`dist/` 不保留解包后的 `.app` 副本，避免 macOS 将工作区构建产物和已安装应用同时收录，导致启动台/Spotlight 出现多个 Span Relay 图标。
-
-应用内置 Python、WebKit 原生窗口和管理台静态资源，不要求本机安装 Python、PyInstaller 或启动终端：
 
 - 双击应用后会启动本地管理台和转发服务，并直接显示原生窗口。
 - 点击窗口关闭按钮后应用会隐藏到后台继续运行，本地转发服务保持可用；点击 macOS 顶部菜单栏中的 Span Relay 图标可重新打开主窗口或退出应用，按 `⌘Q` 会完全退出并停止后台服务。
@@ -63,10 +94,6 @@ python3 -m span_relay \
 - 如果检测到命令行版 Span Relay 已在运行，应用会直接打开现有管理台，不会启动第二套端口。
 - 应用和命令行版共用 `~/.codex` 与 `~/.config/codex-model-manager` 数据，模型、密钥、额度和用量记录保持一致。
 - 当前构建为 Apple Silicon `arm64`，最低支持 macOS 11，使用本机临时签名，未做 Apple Developer ID 公证；如从网络传输后首次打开被 Gatekeeper 拦截，请使用右键“打开”。
-
-原生入口位于 `span_relay_mac.py`，PyInstaller 配置位于 `Span Relay.spec`，图标生成脚本位于 `packaging/make_icon.py`。
-界面与 macOS 应用图标使用同一张自定义 Logo：`packaging/logo-source.png`，管理台静态副本位于 `codex_model_manager/static/logo.png`。
-“Codex 配置发布”区域使用 OpenAI Codex 桌面端自带的浅色产品图标，原始副本位于 `packaging/codex-logo.png`，管理台静态副本位于 `codex_model_manager/static/codex-logo.png`。
 
 ## 确认 Span Relay 是否正常
 
@@ -299,7 +326,7 @@ Span Relay 的状态继续使用原来的私有目录，避免升级后丢失已
 - `verification.key`：为模型可用性测试凭据签名的本机随机密钥，权限为 `0600`
 - `state-legacy-backup.json`：从旧版多连接状态迁移前保留的完整备份，权限为 `0600`
 - `usage.sqlite3`：模型调用、Token 消耗、请求 Body 和返回 Body 账本，权限为 `0600`。其中可能包含完整提示词、工具输出、上游思考摘要和模型回复，不要同步或分享该文件。
-- `settings.json`：管理台系统设置（当前包含界面语言），权限为 `0600`
+- `settings.json`：管理台系统设置（界面语言、开机自启动开关），权限为 `0600`
 - `backup-original/`：首次接管前的原始 Codex 文件，权限为 `0700`，备份文件为 `0600`。当前版本恢复时只保留其中与模型无关的设置，不会恢复旧 DeepSeek provider、密钥、模型覆盖或模型目录
 
 可用环境变量 `SPAN_RELAY_HOME` 指定数据目录；旧的 `CODEX_MODEL_MANAGER_HOME` 仍然兼容。
@@ -322,12 +349,34 @@ Span Relay 只重写自己负责的顶层配置和唯一的 `[model_providers.sp
 - Codex 当前配置格式不提供系统钥匙串式保存，因此第三方密钥由 Span Relay 以本机明文保存在私有状态中。不要把数据目录同步到公开位置。
 - 如果浏览器或本机账户已被他人控制，本机服务无法提供额外隔离。
 
-## 测试
+## 项目结构与开发
+
+源代码以标准库 Python 为主，核心业务、HTTP 服务和命令行入口集中在 `codex_model_manager/`：
+
+| 路径 | 作用 |
+| --- | --- |
+| `span_relay.py`、`codex_model_manager/__main__.py` | 命令行启动入口 |
+| `codex_model_manager/core.py` | 服务商、模型、Codex 配置生成、状态迁移和开启检测 |
+| `codex_model_manager/server.py` | 本地管理台 HTTP 服务、API 和配置发布 |
+| `codex_model_manager/relay.py` | `/v1/responses` 模型入口、上游转发、SSE 与额度控制 |
+| `codex_model_manager/usage.py` | SQLite 用量账本、Token 聚合、额度和上游无额度状态 |
+| `codex_model_manager/settings.py`、`startup.py` | 本机设置持久化、单实例锁与 macOS LaunchAgent 自启动 |
+| `codex_model_manager/workbuddy.py`、`codex_model_manager/workbuddy_bridge/` | WorkBuddy 环境检测、模型同步和本地 Chat Completions 桥接器 |
+| `codex_model_manager/static/` | 管理台前端页面、样式、脚本和多语言文案 |
+| `span_relay_mac.py`、`Span Relay.spec`、`packaging/` | macOS 原生窗口、菜单栏、PyInstaller 打包配置与图标资源 |
+| `docs/` | 图文使用说明和界面截图 |
+| `tests/` | 单元测试与本地 HTTP / 转发集成测试 |
+
+界面与 macOS 应用图标使用同一张自定义 Logo：`packaging/logo-source.png`，管理台静态副本位于 `codex_model_manager/static/logo.png`。“Codex 配置发布”区域使用 OpenAI Codex 桌面端自带的浅色产品图标，原始副本位于 `packaging/codex-logo.png`，管理台静态副本位于 `codex_model_manager/static/codex-logo.png`。
+
+运行全部测试：
 
 ```bash
 python3 -m unittest discover -s tests -v
 ```
 
-测试覆盖配置迁移、唯一 Codex provider、模型路由、上游鉴权改写、SSE 流式转发、Responses URL 严格校验、WorkBuddy 模型同步与只读保护、自定义测试请求与响应回显、测试失败拒绝、伪造凭据拒绝、未启用模型不进入 Codex 目录、本机健康检测、JSON/SSE 用量提取、错误请求计数、多模型 Token 聚合、模型额度周期与重置、自动调度排序、本地额度耗尽切换、上游额度错误切换与全部模型无额度停止、含 Key 的模型配置导出与导入，以及四种界面语言的设置持久化和前端翻译目录完整性。
+测试覆盖配置迁移、唯一 Codex provider、模型路由、上游鉴权改写、SSE 流式转发、Responses URL 严格校验、WorkBuddy 模型同步与只读保护、开启检测与用量记账、单实例锁、开机自启动、今日用量筛选、Token 聚合、模型额度周期与重置、自动调度排序、本地及上游额度不足切换、模型配置导出与导入，以及四种界面语言的设置持久化和前端翻译目录完整性。
+
+macOS 桌面打包依赖 PyInstaller、pywebview 和 PyObjC，并且只能在 macOS 上执行；这些是打包依赖，不影响命令行版运行和单元测试。原生入口为 `span_relay_mac.py`，PyInstaller 配置为 `Span Relay.spec`，图标生成脚本位于 `packaging/make_icon.py`。
 
 仓库里的 `codex-deepseek-setup.deepseek.sh` 是上游固定配置脚本的原始快照，没有修改，也不是 Span Relay 的运行依赖。
