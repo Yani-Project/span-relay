@@ -858,6 +858,53 @@ class UsageStore:
             finally:
                 connection.close()
 
+    def today_totals(
+        self, timezone_offset_minutes: Optional[int] = None
+    ) -> Dict[str, int]:
+        if timezone_offset_minutes is None:
+            current_offset = datetime.now().astimezone().utcoffset()
+            timezone_offset_minutes = int(
+                (current_offset.total_seconds() if current_offset else 0) // 60
+            )
+        timezone_offset_minutes = max(
+            -840, min(840, int(timezone_offset_minutes))
+        )
+        local_tz = timezone(timedelta(minutes=timezone_offset_minutes))
+        now_local = datetime.now(timezone.utc).astimezone(local_tz)
+        start_local = datetime.combine(
+            now_local.date(), time.min, tzinfo=local_tz
+        )
+        end_local = start_local + timedelta(days=1)
+        lower = start_local.astimezone(timezone.utc).isoformat(
+            timespec="seconds"
+        ).replace("+00:00", "Z")
+        upper = end_local.astimezone(timezone.utc).isoformat(
+            timespec="seconds"
+        ).replace("+00:00", "Z")
+        result = {"requests": 0, "total_tokens": 0}
+        if not self.path.is_file():
+            return result
+        with self._lock:
+            connection = self._connect()
+            try:
+                self._ensure_schema(connection)
+                row = connection.execute(
+                    """
+                    SELECT
+                        COUNT(*) AS requests,
+                        COALESCE(SUM(total_tokens), 0) AS total_tokens
+                    FROM usage_records
+                    WHERE created_at >= ? AND created_at < ?
+                    """,
+                    (lower, upper),
+                ).fetchone()
+                return {
+                    "requests": int(row["requests"] or 0),
+                    "total_tokens": int(row["total_tokens"] or 0),
+                }
+            finally:
+                connection.close()
+
     @staticmethod
     def _empty_summary(
         days: Optional[int],

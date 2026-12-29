@@ -19,7 +19,7 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tupl
 from urllib.parse import urlsplit
 
 
-APP_VERSION = "0.17.11"
+APP_VERSION = "0.17.15"
 STATE_VERSION = 5
 SERVICE_NAME = "Span Relay"
 SERVICE_ID = "span_relay"

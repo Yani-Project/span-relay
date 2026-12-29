@@ -587,6 +587,42 @@ class UsageStoreTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.store.summary(page_size=0)
 
+    def test_today_totals_counts_only_current_local_day(self):
+        now = datetime.now(timezone.utc)
+        self._record(
+            usage={
+                "input_tokens": 2,
+                "cached_input_tokens": 0,
+                "output_tokens": 1,
+                "reasoning_tokens": 0,
+                "total_tokens": 3,
+            },
+            created_at=now.isoformat(timespec="seconds").replace(
+                "+00:00", "Z"
+            ),
+        )
+        self._record(
+            usage={
+                "input_tokens": 4,
+                "cached_input_tokens": 0,
+                "output_tokens": 1,
+                "reasoning_tokens": 0,
+                "total_tokens": 5,
+            },
+            created_at=(now - timedelta(days=2)).isoformat(
+                timespec="seconds"
+            ).replace("+00:00", "Z"),
+        )
+        self.assertEqual(
+            self.store.today_totals(0),
+            {"requests": 1, "total_tokens": 3},
+        )
+        empty = UsageStore(self.root / "missing" / "usage.sqlite3")
+        self.assertEqual(
+            empty.today_totals(0),
+            {"requests": 0, "total_tokens": 0},
+        )
+
     def test_clear_removes_usage_history_but_preserves_quota_state(self):
         usage = {
             "input_tokens": 8,

@@ -6,7 +6,7 @@ import json
 import secrets
 import threading
 import webbrowser
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -37,6 +37,84 @@ CONTENT_TYPES = {
     ".png": "image/png",
     ".jpg": "image/jpeg",
 }
+
+
+def _settings_for_response(
+    server: Any, settings: Optional[Dict[str, Any]] = None
+) -> Dict[str, Any]:
+    result = dict(
+        settings if settings is not None else server.settings_store.load()
+    )
+    manager = getattr(server, "auto_start_manager", None)
+    supported = bool(manager and manager.supported())
+    if supported:
+        result["auto_start"] = manager.is_enabled()
+    result["auto_start_supported"] = supported
+    return result
+
+
+def _extract_probe_usage(result: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    response = result.get("response")
+    if not isinstance(response, dict):
+        return None
+    body = str(response.get("body") or "")
+    if not body:
+        return None
+    try:
+        payload = json.loads(body)
+    except ValueError:
+        return None
+    candidates = [payload]
+    if isinstance(payload, dict) and isinstance(payload.get("response"), dict):
+        candidates.append(payload["response"])
+    for candidate in candidates:
+        if isinstance(candidate, dict) and isinstance(
+            candidate.get("usage"), dict
+        ):
+            return candidate["usage"]
+    return None
+
+
+def _record_model_test_usage(
+    usage_store: UsageStore,
+    provider_input: Dict[str, Any],
+    model_input: Dict[str, Any],
+    result: Dict[str, Any],
+) -> None:
+    provider_name = str(provider_input.get("name") or "").strip() or "测试服务商"
+    provider_id = str(provider_input.get("id") or "").strip() or f"adhoc:{provider_name}"
+    model_id = str(model_input.get("id") or "").strip()
+    model_name = str(model_input.get("display_name") or model_id).strip() or model_id
+    response = result.get("response")
+    if not isinstance(response, dict):
+        response = {}
+    usage = _extract_probe_usage(result)
+    status_code = response.get("status_code")
+    if result.get("status") == "passed":
+        outcome = "completed" if usage is not None else "usage_missing"
+    elif status_code is not None:
+        outcome = "upstream_error"
+    else:
+        outcome = "connection_error"
+    usage_store.record(
+        provider_id=provider_id,
+        provider_name=provider_name,
+        model_id=model_id,
+        model_name=model_name,
+        codex_model_id=f"模型检测 · {model_name}",
+        outcome=outcome,
+        http_status=status_code if isinstance(status_code, int) else None,
+        usage=usage,
+        duration_ms=int(result.get("latency_ms") or 0),
+        stream=False,
+        request_body=json.dumps(
+            result.get("request") or {},
+            ensure_ascii=False,
+            separators=(",", ":"),
+        ),
+        response_body=str(response.get("body") or ""),
+        response_content_type=str(response.get("content_type") or ""),
+    )
 
 
 class ManagerHTTPServer(ThreadingHTTPServer):
@@ -252,7 +330,7 @@ class ManagerHandler(BaseHTTPRequestHandler):
                 HTTPStatus.OK,
                 {
                     "ok": True,
-                    "settings": self.server.settings_store.load(),
+                    "settings": _settings_for_response(self.server),
                     "version": __version__,
                 },
             )
@@ -366,15 +444,27 @@ class ManagerHandler(BaseHTTPRequestHandler):
                     )
                 else:
                     raw_days = (query.get("days") or ["0"])[0]
-                    if raw_days not in ("0", "7", "30"):
+                    if raw_days not in ("0", "1", "7", "30"):
                         raise ManagerError(
-                            "用量统计时间范围只支持全部、近 7 天或近 30 天"
+                            "用量统计时间范围只支持全部、今天、近 7 天或近 30 天"
                         )
-                    days = None if raw_days == "0" else int(raw_days)
-                    summary = self.server.usage_store.summary(
-                        days,
-                        **summary_options,
-                    )
+                    if raw_days == "1":
+                        local_today = (
+                            datetime.now(timezone.utc)
+                            + timedelta(minutes=timezone_offset)
+                        ).date().isoformat()
+                        summary = self.server.usage_store.summary(
+                            days=None,
+                            start_date=local_today,
+                            end_date=local_today,
+                            **summary_options,
+                        )
+                    else:
+                        days = None if raw_days == "0" else int(raw_days)
+                        summary = self.server.usage_store.summary(
+                            days,
+                            **summary_options,
+                        )
             except ManagerError as error:
                 self._error(HTTPStatus.BAD_REQUEST, str(error))
                 return
@@ -427,15 +517,36 @@ class ManagerHandler(BaseHTTPRequestHandler):
         try:
             body = self._read_json_body()
             if path == "/api/settings":
+                previous_settings = self.server.settings_store.load()
                 try:
                     settings = self.server.settings_store.save(body)
                 except ValueError as error:
                     raise ManagerError(str(error))
+                manager = getattr(self.server, "auto_start_manager", None)
+                if (
+                    "auto_start" in body
+                    and manager is not None
+                    and manager.supported()
+                ):
+                    try:
+                        manager.set_enabled(bool(settings["auto_start"]))
+                    except OSError as error:
+                        try:
+                            self.server.settings_store.save(
+                                previous_settings
+                            )
+                        except Exception:
+                            pass
+                        raise ManagerError(
+                            f"设置开机自启动失败：{error}"
+                        )
                 self._send_json(
                     HTTPStatus.OK,
                     {
                         "ok": True,
-                        "settings": settings,
+                        "settings": _settings_for_response(
+                            self.server, settings
+                        ),
                         "version": __version__,
                     },
                 )
@@ -523,6 +634,19 @@ class ManagerHandler(BaseHTTPRequestHandler):
                     body.get("model"),
                     body.get("request"),
                 )
+                try:
+                    _record_model_test_usage(
+                        self.server.usage_store,
+                        body.get("provider") or {},
+                        body.get("model") or {},
+                        result,
+                    )
+                except Exception as error:
+                    print(
+                        "[Span Relay] 无法写入测试用量统计："
+                        f"{error.__class__.__name__}: {error}",
+                        flush=True,
+                    )
                 self._send_json(HTTPStatus.OK, {"ok": True, "verification": result})
                 return
             if path == "/api/workbuddy/import":

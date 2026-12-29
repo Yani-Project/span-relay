@@ -100,6 +100,8 @@ class ManagerHTTPTests(unittest.TestCase):
         self.assertNotIn('id="defaultModelLabel"', html)
         self.assertIn('id="modelModal"', html)
         self.assertIn('id="modelCheckModal"', html)
+        self.assertNotIn('id="saveBtn"', html)
+        self.assertNotIn("保存草稿", html)
         self.assertIn("开启模型时检测", html)
         self.assertNotIn("启动时自动强制测试", html)
         self.assertIn('id="sendTestBtn"', html)
@@ -107,7 +109,7 @@ class ManagerHTTPTests(unittest.TestCase):
         self.assertIn('id="settingsPage"', html)
         self.assertIn('id="sponsorPage"', html)
         self.assertIn('data-page="sponsor"', html)
-        self.assertIn('/static/sponsor-code.jpg?v=0.17.11', html)
+        self.assertIn('/static/sponsor-code.jpg?v=0.17.15', html)
         self.assertLess(
             html.index('data-page="sponsor"'),
             html.index('data-page="help"'),
@@ -133,6 +135,8 @@ class ManagerHTTPTests(unittest.TestCase):
             html,
         )
         self.assertIn('id="languageSelect"', html)
+        self.assertIn('id="autoStartToggle"', html)
+        self.assertIn("开机自启动", html)
         self.assertIn('id="systemVersionLabel"', html)
         self.assertIn('data-settings-panel="language"', html)
         self.assertIn('data-settings-panel="config-transfer"', html)
@@ -160,6 +164,8 @@ class ManagerHTTPTests(unittest.TestCase):
         self.assertIn('id="usagePagination"', html)
         self.assertIn('id="usagePrevPageBtn"', html)
         self.assertIn('id="usageNextPageBtn"', html)
+        self.assertIn('data-usage-quick="1"', html)
+        self.assertIn(">今天<", html)
         self.assertIn('id="conversationModal"', html)
         self.assertIn('id="exportConfigBtn"', html)
         self.assertIn('id="importConfigBtn"', html)
@@ -249,6 +255,72 @@ class ManagerHTTPTests(unittest.TestCase):
             ]["language"],
             "en",
         )
+
+    def test_auto_start_setting_api_uses_native_manager(self):
+        class FakeAutoStartManager:
+            def __init__(self):
+                self.enabled = False
+                self.calls = []
+
+            def supported(self):
+                return True
+
+            def is_enabled(self):
+                return self.enabled
+
+            def set_enabled(self, enabled):
+                self.calls.append(bool(enabled))
+                self.enabled = bool(enabled)
+                return self.enabled
+
+        fake = FakeAutoStartManager()
+        self.server.auto_start_manager = fake
+        initial = json.loads(
+            self.request("GET", "/api/settings")["raw"]
+        )["settings"]
+        self.assertTrue(initial["auto_start_supported"])
+        self.assertFalse(initial["auto_start"])
+
+        state_data = json.loads(self.request("GET", "/api/state")["raw"])
+        headers = {
+            "X-Manager-Token": state_data["csrf_token"],
+            "Origin": f"http://127.0.0.1:{self.port}",
+        }
+        enabled = self.request(
+            "PUT",
+            "/api/settings",
+            {"language": "zh-CN", "auto_start": True},
+            headers,
+        )
+        self.assertEqual(enabled["status"], 200)
+        enabled_settings = json.loads(enabled["raw"])["settings"]
+        self.assertTrue(enabled_settings["auto_start"])
+        self.assertTrue(enabled_settings["auto_start_supported"])
+        self.assertEqual(fake.calls, [True])
+
+        refreshed = json.loads(
+            self.request("GET", "/api/settings")["raw"]
+        )["settings"]
+        self.assertTrue(refreshed["auto_start"])
+
+        disabled = self.request(
+            "PUT",
+            "/api/settings",
+            {"language": "zh-CN", "auto_start": False},
+            headers,
+        )
+        self.assertEqual(disabled["status"], 200)
+        self.assertFalse(json.loads(disabled["raw"])["settings"]["auto_start"])
+        self.assertEqual(fake.calls, [True, False])
+
+        invalid = self.request(
+            "PUT",
+            "/api/settings",
+            {"language": "zh-CN", "auto_start": "yes"},
+            headers,
+        )
+        self.assertEqual(invalid["status"], 400)
+        self.assertFalse(fake.enabled)
 
     def test_export_and_import_model_configuration_endpoints(self):
         exported_response = self.request("GET", "/api/config/export")
@@ -448,6 +520,13 @@ class ManagerHTTPTests(unittest.TestCase):
         self.assertEqual(payload["usage"]["models"][0]["model_id"], "http-model")
         recent_record = payload["usage"]["recent"][0]
         self.assertTrue(recent_record["has_conversation"])
+        today_payload = json.loads(
+            self.request("GET", "/api/usage?days=1&tz_offset=0")["raw"]
+        )
+        self.assertEqual(today_payload["usage"]["totals"]["requests"], 1)
+        self.assertEqual(
+            today_payload["usage"]["totals"]["total_tokens"], 30
+        )
         conversation_response = self.request(
             "GET",
             f"/api/usage/conversation?id={recent_record['id']}",
@@ -626,6 +705,106 @@ class ManagerHTTPTests(unittest.TestCase):
                 400,
                 invalid_query,
             )
+
+    def test_model_test_endpoint_records_usage_and_recent_call(self):
+        state_data = json.loads(self.request("GET", "/api/state")["raw"])
+        provider = state_data["state"]["providers"][0]
+        headers = {
+            "X-Manager-Token": state_data["csrf_token"],
+            "Origin": f"http://127.0.0.1:{self.port}",
+        }
+        payload = {
+            "provider": {
+                "id": provider["id"],
+                "name": provider["name"],
+                "base_url": provider["base_url"],
+            },
+            "model": {
+                "id": "http-model",
+                "display_name": "HTTP Model",
+                "context_window": 64000,
+                "modality": "text",
+            },
+            "request": {
+                "model": "http-model",
+                "input": "OK",
+                "max_output_tokens": 1,
+            },
+        }
+        passed = {
+            "status": "passed",
+            "tested_at": datetime.now(timezone.utc).isoformat(),
+            "latency_ms": 432,
+            "message": "连接成功",
+            "request": payload["request"],
+            "response": {
+                "status_code": 200,
+                "content_type": "application/json",
+                "body": json.dumps(
+                    {
+                        "output_text": "OK",
+                        "usage": {
+                            "input_tokens": 40,
+                            "output_tokens": 5,
+                            "total_tokens": 45,
+                        },
+                    }
+                ),
+            },
+            "verification_token": "v1.test.token",
+        }
+        with patch.object(self.manager, "test_model", return_value=passed):
+            response = self.request(
+                "POST", "/api/test-model", payload, headers
+            )
+        self.assertEqual(response["status"], 200)
+        usage = json.loads(
+            self.request("GET", "/api/usage?days=0")["raw"]
+        )["usage"]
+        self.assertEqual(usage["totals"]["requests"], 1)
+        self.assertEqual(usage["totals"]["successful_requests"], 1)
+        self.assertEqual(usage["totals"]["usage_requests"], 1)
+        self.assertEqual(usage["totals"]["total_tokens"], 45)
+        self.assertEqual(usage["models"][0]["model_id"], "http-model")
+        recent = usage["recent"][0]
+        self.assertEqual(recent["outcome"], "completed")
+        self.assertEqual(recent["total_tokens"], 45)
+        self.assertEqual(recent["duration_ms"], 432)
+        self.assertTrue(recent["has_conversation"])
+        conversation = json.loads(
+            self.request(
+                "GET",
+                f"/api/usage/conversation?id={recent['id']}",
+            )["raw"]
+        )["conversation"]
+        self.assertIn('"input":"OK"', conversation["request_body"])
+        self.assertIn('"total_tokens": 45', conversation["response_body"])
+
+        failed = {
+            "status": "failed",
+            "tested_at": datetime.now(timezone.utc).isoformat(),
+            "latency_ms": 120,
+            "message": "HTTP 401 invalid key",
+            "request": payload["request"],
+            "response": {
+                "status_code": 401,
+                "content_type": "application/json",
+                "body": json.dumps({"error": {"message": "invalid key"}}),
+            },
+        }
+        with patch.object(self.manager, "test_model", return_value=failed):
+            response = self.request(
+                "POST", "/api/test-model", payload, headers
+            )
+        self.assertEqual(response["status"], 200)
+        usage = json.loads(
+            self.request("GET", "/api/usage?days=0")["raw"]
+        )["usage"]
+        self.assertEqual(usage["totals"]["requests"], 2)
+        self.assertEqual(usage["totals"]["failed_requests"], 1)
+        self.assertEqual(usage["recent"][0]["outcome"], "upstream_error")
+        self.assertEqual(usage["recent"][0]["http_status"], 401)
+        self.assertEqual(usage["recent"][0]["total_tokens"], 0)
 
     def test_state_never_returns_raw_key_and_mutations_require_token(self):
         response = self.request("GET", "/api/state")

@@ -559,6 +559,12 @@ pre {
   background: var(--amber-soft);
 }
 
+.save-state.failed {
+  color: var(--red);
+  border-color: #f0d1cd;
+  background: var(--red-soft);
+}
+
 .save-state.imported {
   color: var(--accent-dark);
   border-color: #d4d4d1;
@@ -2252,6 +2258,7 @@ pre {
   font-size: 9px;
 }
 
+.auto-start-row,
 .version-row {
   border-top: 1px solid var(--line);
 }
@@ -2486,6 +2493,7 @@ pre {
 }
 
 .usage-chart {
+  position: relative;
   min-height: 235px;
   color: var(--muted);
 }
@@ -2523,9 +2531,46 @@ pre {
   fill: #9a9da3;
 }
 
+.usage-chart-bar {
+  cursor: pointer;
+  transition: opacity 120ms ease;
+}
+
 .usage-chart-bar-requests:hover,
 .usage-chart-bar-tokens:hover {
   opacity: 0.72;
+}
+
+.usage-chart-tooltip {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 9px;
+  color: white;
+  background: rgba(27, 28, 33, 0.94);
+  box-shadow:
+    0 10px 24px rgba(15, 16, 20, 0.24),
+    0 2px 6px rgba(15, 16, 20, 0.16);
+  font-size: 10px;
+  line-height: 1.3;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.usage-chart-tooltip strong {
+  color: white;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.usage-chart-tooltip span {
+  color: #d8dbe7;
+  font-family: var(--mono);
+  font-size: 10px;
 }
 
 .usage-chart-empty {

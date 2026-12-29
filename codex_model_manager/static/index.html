@@ -6,12 +6,12 @@
   <meta name="color-scheme" content="light">
   <meta name="manager-token" content="__MANAGER_TOKEN__">
   <title>Span Relay</title>
-  <link rel="stylesheet" href="/static/app.css?v=0.17.11">
+  <link rel="stylesheet" href="/static/app.css?v=0.17.15">
 </head>
 <body>
   <div id="boot" class="boot">
     <div class="boot-logo" aria-hidden="true">
-  <img src="/static/logo.png?v=0.17.11" alt="">
+  <img src="/static/logo.png?v=0.17.15" alt="">
     </div>
     <div>
       <strong>Span Relay</strong>
@@ -23,7 +23,7 @@
     <aside class="shell-sidebar">
       <div class="sidebar-brand">
         <div class="brand-logo" aria-hidden="true">
-          <img src="/static/logo.png?v=0.17.11" alt="">
+          <img src="/static/logo.png?v=0.17.15" alt="">
         </div>
         <div class="brand-copy">
           <div class="brand-title">
@@ -117,7 +117,7 @@
           <div class="codex-publish-panel">
             <div class="codex-publish-copy">
               <span class="codex-publish-logo" aria-hidden="true">
-                <img src="/static/codex-logo.png?v=0.17.11" alt="">
+                <img src="/static/codex-logo.png?v=0.17.15" alt="">
               </span>
               <div>
                 <strong>Codex 配置发布</strong>
@@ -127,9 +127,8 @@
             <span id="saveState" class="save-state">读取中</span>
             <div class="codex-publish-actions">
               <button id="restoreBtn" class="codex-restore-btn" type="button">恢复 ChatGPT 配置</button>
-              <button id="saveBtn" class="codex-draft-btn" type="button">保存草稿</button>
               <button id="applyBtn" class="codex-apply-btn" type="button">
-                <img src="/static/codex-logo.png?v=0.17.11" alt="" aria-hidden="true">
+                <img src="/static/codex-logo.png?v=0.17.15" alt="" aria-hidden="true">
                 保存并应用桥配置至 Codex
               </button>
             </div>
@@ -253,8 +252,9 @@
             </div>
             <div class="usage-filter-group usage-filter-options">
               <div class="usage-segmented" role="tablist" aria-label="快捷日期范围">
+                <button class="usage-segment active" type="button" data-usage-quick="1">今天</button>
                 <button class="usage-segment" type="button" data-usage-quick="7">近 7 天</button>
-                <button class="usage-segment active" type="button" data-usage-quick="30">近 30 天</button>
+                <button class="usage-segment" type="button" data-usage-quick="30">近 30 天</button>
                 <button class="usage-segment" type="button" data-usage-quick="all">全部</button>
               </div>
               <button id="refreshUsageBtn" class="usage-refresh-btn" type="button">
@@ -295,7 +295,7 @@
                   <h3>API 请求次数</h3>
                   <p id="usageRequestsChartTotal">0 次</p>
                 </div>
-                <span id="usageRangeLabel">近 30 天</span>
+                  <span id="usageRangeLabel">今天</span>
               </div>
               <div id="usageRequestsChart" class="usage-chart" role="img" aria-label="每日 API 请求次数柱状图"></div>
             </article>
@@ -370,7 +370,7 @@
           <section class="settings-card sponsor-card">
             <div class="sponsor-card-body">
               <div class="sponsor-code-frame">
-                <img id="sponsorCodeImage" src="/static/sponsor-code.jpg?v=0.17.11" alt="Yani 的微信赞赏码" width="320" height="320">
+                <img id="sponsorCodeImage" src="/static/sponsor-code.jpg?v=0.17.15" alt="Yani 的微信赞赏码" width="320" height="320">
               </div>
               <div class="sponsor-copy">
                 <span class="sponsor-eyebrow">微信赞赏</span>
@@ -498,8 +498,8 @@
               <section id="languageSettingsPanel" class="settings-card settings-panel" data-settings-content="language">
                 <div class="settings-card-head">
                   <div>
-                    <h2>语言</h2>
-                    <p>选择管理台界面使用的显示语言。</p>
+                    <h2>系统设置</h2>
+                    <p>管理界面语言、开机自启动与系统版本。</p>
                   </div>
                 </div>
                 <div class="setting-row">
@@ -518,6 +518,16 @@
                   </label>
                 </div>
                 <div id="languageSaveHint" class="settings-save-hint">当前语言：简体中文</div>
+                <div class="setting-row auto-start-row">
+                  <div>
+                    <strong>开机自启动</strong>
+                    <small id="autoStartHint">登录 macOS 后自动启动 Span Relay</small>
+                  </div>
+                  <label class="switch" title="开机自启动">
+                    <input id="autoStartToggle" type="checkbox" aria-label="开机自启动">
+                    <span class="switch-track"></span>
+                  </label>
+                </div>
                 <div class="setting-row version-row">
                   <div>
                     <strong>系统版本</strong>
@@ -773,7 +783,7 @@
         </div>
       </div>
       <footer class="modal-footer">
-        <span class="footer-hint">检测请求不计入模型用量统计。</span>
+        <span class="footer-hint">检测请求会记入用量统计，并显示在最近调用中。</span>
         <span class="footer-spacer"></span>
         <button id="closeModelCheckBtn" class="btn btn-primary" type="button" hidden>完成</button>
       </footer>
@@ -828,7 +838,7 @@
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-  <script src="/static/i18n.js?v=0.17.11"></script>
-  <script src="/static/app.js?v=0.17.11"></script>
+  <script src="/static/i18n.js?v=0.17.15"></script>
+  <script src="/static/app.js?v=0.17.15"></script>
 </body>
 </html>

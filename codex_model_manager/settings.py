@@ -9,7 +9,7 @@ from typing import Any, Dict
 
 
 SUPPORTED_LANGUAGES = ("zh-CN", "zh-TW", "en", "ja")
-DEFAULT_SETTINGS = {"language": "zh-CN"}
+DEFAULT_SETTINGS = {"language": "zh-CN", "auto_start": False}
 
 
 class SettingsStore:
@@ -17,7 +17,7 @@ class SettingsStore:
         self.path = Path(data_dir) / "settings.json"
         self._lock = threading.RLock()
 
-    def load(self) -> Dict[str, str]:
+    def load(self) -> Dict[str, Any]:
         settings = dict(DEFAULT_SETTINGS)
         if self.path.is_file():
             try:
@@ -25,17 +25,26 @@ class SettingsStore:
                 language = raw.get("language") if isinstance(raw, dict) else None
                 if language in SUPPORTED_LANGUAGES:
                     settings["language"] = language
+                auto_start = (
+                    raw.get("auto_start") if isinstance(raw, dict) else None
+                )
+                if isinstance(auto_start, bool):
+                    settings["auto_start"] = auto_start
             except (OSError, ValueError, TypeError):
                 pass
         return settings
 
-    def save(self, raw: Any) -> Dict[str, str]:
+    def save(self, raw: Any) -> Dict[str, Any]:
         if not isinstance(raw, dict):
             raise ValueError("系统设置格式无效")
         language = raw.get("language")
         if language not in SUPPORTED_LANGUAGES:
             raise ValueError("不支持的语言")
-        settings = {"language": language}
+        current = self.load()
+        auto_start = raw.get("auto_start", current.get("auto_start", False))
+        if not isinstance(auto_start, bool):
+            raise ValueError("开机自启动设置格式无效")
+        settings = {"language": language, "auto_start": auto_start}
         with self._lock:
             self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
             fd, temporary = tempfile.mkstemp(

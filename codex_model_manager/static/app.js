@@ -7,11 +7,12 @@
   let toastTimer = null;
   let usageFilterTimer = null;
   let usageLoadSequence = 0;
+  let autoSaveChain = Promise.resolve();
+  let autoSaveRevision = 0;
   let numberFormatter = new Intl.NumberFormat("zh-CN");
   const initialPage = location.hash.replace(/^#/, "");
   const usageToday = new Date();
   const usageDefaultStart = new Date(usageToday);
-  usageDefaultStart.setDate(usageDefaultStart.getDate() - 29);
   const AUTO_DISPATCH_ID = "__span_relay_auto_dispatch__";
   const AUTO_PROVIDER_NAME = "系统默认服务商";
   const AUTO_MODEL_NAME = "自动调度";
@@ -126,6 +127,7 @@
     "筛选模型名称": "Filter by model name",
     "清除模型筛选": "Clear model filter",
     "搜索": "Search",
+    "今天": "Today",
     "近 7 天": "Last 7 days",
     "近 30 天": "Last 30 days",
     "刷新": "Refresh",
@@ -163,6 +165,15 @@
     "界面语言": "Interface language",
     "修改后立即生效，并保存在当前本机。": "Changes apply immediately and are saved on this device.",
     "系统版本": "System version",
+    "管理界面语言、开机自启动与系统版本。": "Manage the interface language, launch at login and system version.",
+    "开机自启动": "Launch at login",
+    "登录 macOS 后自动启动 Span Relay": "Start Span Relay automatically after logging in to macOS",
+    "当前环境不支持开机自启动，请在 macOS 应用中使用。": "Launch at login is unavailable in this environment. Use the macOS app to enable it.",
+    "已开启：登录 macOS 后自动启动 Span Relay": "Enabled: Span Relay starts automatically after you log in to macOS",
+    "关闭：登录 macOS 后不会自动启动 Span Relay": "Disabled: Span Relay will not start automatically after you log in to macOS",
+    "已开启开机自启动": "Launch at login enabled",
+    "已关闭开机自启动": "Launch at login disabled",
+    "保存开机自启动设置失败": "Failed to save launch at login setting",
     "当前正在运行的 Span Relay 版本。": "The Span Relay version currently running.",
     "模型配置导出与导入": "Model configuration export & import",
     "迁移服务商、模型、API Key、Token 额度和自动调度顺序。": "Migrate providers, models, API keys, token allowances and automatic dispatch order.",
@@ -225,14 +236,21 @@
     "正在发送测试请求…": "Sending test request…",
     "请稍候，检测通过后将自动开启该模型。": "Please wait. The model will be enabled automatically if the test passes.",
     "检测请求不计入模型用量统计。": "Test requests are not counted in model usage statistics.",
+    "检测请求会记入用量统计，并显示在最近调用中。": "Test requests are recorded in usage statistics and shown under Recent calls.",
     "开启模型时将进行检测": "The model will be tested when enabled.",
     "检测通过，模型已开启": "Test passed. Model enabled.",
     "检测失败，模型未开启": "Test failed. Model not enabled.",
     "模型检测通过": "Model test passed",
     "模型检测未通过": "Model test failed",
     "检测通过 · HTTP {status} · {latency} ms。模型已开启，请保存并应用至 Codex。": "Test passed · HTTP {status} · {latency} ms. The model is enabled; save and apply to Codex.",
+    "检测通过 · HTTP {status} · {latency} ms。模型已开启并自动保存，点击应用后生效。": "Test passed · HTTP {status} · {latency} ms. The model is enabled and auto-saved. Click Apply to take effect.",
     "{message}。模型保持关闭，本次开启失败。": "{message}. The model remains disabled; it could not be enabled.",
     "检测通过，模型已开启；保存并应用后生效": "Test passed. Model enabled; save and apply to take effect.",
+    "检测通过，模型已开启并自动保存；点击应用后生效": "Test passed. Model enabled and auto-saved; click Apply to take effect.",
+    "已移除模型“{model}”，已自动保存；点击应用后生效": "Removed model “{model}”. Changes were auto-saved; click Apply to take effect.",
+    "正在自动保存…": "Auto-saving…",
+    "已自动保存，待应用": "Auto-saved, pending apply",
+    "自动保存失败": "Auto-save failed",
     "模型已自动关闭，请重置额度后重新开启检测": "The model was closed automatically. Reset its quota before enabling it again.",
     "模型额度已用完，请先重置额度后再开启检测": "The model has no quota left. Reset its quota before enabling it.",
     "请先开启至少一个模型并完成检测": "Enable at least one model and pass its test first.",
@@ -296,12 +314,15 @@
     usage: null,
     usageStartDate: localDateValue(usageDefaultStart),
     usageEndDate: localDateValue(usageToday),
-    usageQuick: "30",
+    usageQuick: "1",
     usageModelName: "",
     usageRecentPage: 1,
     usagePageSize: 50,
     usageLoading: false,
     language: "zh-CN",
+    autoStart: false,
+    autoStartSupported: false,
+    autoStartSaving: false,
     helpPanel: "docs",
     settingsPanel: "language",
     appVersion: "",
@@ -310,6 +331,8 @@
     dirty: false,
     needsApply: false,
     busy: false,
+    autoSaving: false,
+    autoSaveError: "",
     revealKey: false,
     providerModal: null,
     modelModal: null,
@@ -322,7 +345,6 @@
     boot: $("boot"),
     pageTitle: $("pageTitle"),
     saveState: $("saveState"),
-    saveBtn: $("saveBtn"),
     applyBtn: $("applyBtn"),
     restoreBtn: $("restoreBtn"),
     modelsPage: $("modelsPage"),
@@ -348,6 +370,8 @@
     emptyAddBtn: $("emptyAddBtn"),
     languageSelect: $("languageSelect"),
     languageSaveHint: $("languageSaveHint"),
+    autoStartToggle: $("autoStartToggle"),
+    autoStartHint: $("autoStartHint"),
     systemVersionLabel: $("systemVersionLabel"),
     exportConfigBtn: $("exportConfigBtn"),
     importConfigBtn: $("importConfigBtn"),
@@ -890,7 +914,41 @@
   function markChanged() {
     ui.dirty = true;
     ui.needsApply = true;
+    ui.autoSaveError = "";
+    autoSaveRevision += 1;
+    const revision = autoSaveRevision;
     renderTopStatus();
+    autoSaveChain = autoSaveChain.then(() => performAutoSave(revision));
+  }
+
+  async function performAutoSave(revision) {
+    if (!ui.draft || revision !== autoSaveRevision) return;
+    ui.autoSaving = true;
+    ui.autoSaveError = "";
+    renderTopStatus();
+    try {
+      const response = await api("/api/state", "PUT", {
+        state: payloadFromDraft(),
+      });
+      if (revision !== autoSaveRevision) return;
+      adoptState(response.state, {
+        dirty: false,
+        needsApply: ui.needsApply,
+      });
+      ui.autoSaving = false;
+      renderAll();
+    } catch (error) {
+      if (revision !== autoSaveRevision) return;
+      ui.autoSaving = false;
+      ui.autoSaveError = error.message || tr("自动保存失败");
+      renderTopStatus();
+      toast(ui.autoSaveError || "自动保存失败", "error");
+    } finally {
+      if (revision === autoSaveRevision) {
+        ui.autoSaving = false;
+        renderTopStatus();
+      }
+    }
   }
 
   function toast(message, kind = "success") {
@@ -932,14 +990,17 @@
     els.saveState.className = "save-state";
     if (ui.busy) {
       els.saveState.textContent = tr("正在处理…");
-    } else if (ui.needsApply && ui.dirty) {
-      els.saveState.textContent = tr("有未保存更改");
+    } else if (ui.autoSaveError) {
+      els.saveState.textContent = tr("自动保存失败");
+      els.saveState.classList.add("failed");
+    } else if (ui.autoSaving || ui.dirty) {
+      els.saveState.textContent = tr("正在自动保存…");
       els.saveState.classList.add("pending");
     } else if (ui.runtime.migration_pending) {
       els.saveState.textContent = tr("待切换为 Span Relay 入口");
       els.saveState.classList.add("pending");
     } else if (ui.needsApply) {
-      els.saveState.textContent = tr("草稿待应用");
+      els.saveState.textContent = tr("已自动保存，待应用");
       els.saveState.classList.add("pending");
     } else if (ui.runtime.imported || ui.meta.imported) {
       els.saveState.textContent = tr("已导入当前配置");
@@ -950,7 +1011,6 @@
     } else {
       els.saveState.textContent = tr("尚未应用");
     }
-    els.saveBtn.disabled = ui.busy;
     els.applyBtn.disabled = ui.busy;
     els.restoreBtn.disabled = ui.busy || !ui.runtime.backup_available;
   }
@@ -1033,7 +1093,7 @@
                 unavailable ? " unavailable" : ""
               }" data-provider-cid="${esc(provider._cid)}">
                 <span class="provider-icon has-logo">
-                  <img src="/static/workbuddy-logo.png?v=0.17.11" alt="">
+                  <img src="/static/workbuddy-logo.png?v=0.17.15" alt="">
                 </span>
                 <div class="provider-setting-copy">
                   <strong>${esc(provider.name || "WorkBuddy")}</strong>
@@ -1059,7 +1119,7 @@
           workbuddyAvailable ? "" : " unavailable"
         }">
           <span class="provider-icon has-logo">
-            <img src="/static/workbuddy-logo.png?v=0.17.11" alt="">
+            <img src="/static/workbuddy-logo.png?v=0.17.15" alt="">
           </span>
           <div class="provider-setting-copy">
             <strong>WorkBuddy</strong>
@@ -1208,7 +1268,7 @@
         </div>
         <div class="model-setting-row auto-dispatch-row">
           <span class="provider-icon auto-dispatch-logo">
-            <img src="/static/logo.png?v=0.17.11" alt="Span Relay">
+            <img src="/static/logo.png?v=0.17.15" alt="Span Relay">
           </span>
           <div class="model-setting-copy">
             <strong>${tr(AUTO_MODEL_NAME)}</strong>
@@ -1310,7 +1370,7 @@
       const x = left + slot * index + (slot - barWidth) / 2;
       const barY = top + plotHeight - barHeight;
       parts.push(
-        `<rect class="${barClass}" x="${x.toFixed(2)}" y="${barY.toFixed(2)}" width="${barWidth.toFixed(2)}" height="${barHeight.toFixed(2)}" rx="${Math.min(3, barWidth / 3).toFixed(2)}"><title>${esc(item.date)}：${formatInteger(value)} ${esc(unit)}</title></rect>`
+        `<rect class="usage-chart-bar ${barClass}" x="${x.toFixed(2)}" y="${barY.toFixed(2)}" width="${barWidth.toFixed(2)}" height="${barHeight.toFixed(2)}" rx="${Math.min(3, barWidth / 3).toFixed(2)}" data-chart-date="${esc(item.date)}" data-chart-value="${esc(formatInteger(value))}" data-chart-unit="${esc(unit)}"></rect>`
       );
     });
     const labelCount = Math.min(
@@ -1356,6 +1416,8 @@
   ) {
     if (!Array.isArray(daily) || !daily.length) {
       element.innerHTML = `<div class="usage-chart-empty">${esc(emptyText)}</div>`;
+      element.onmousemove = null;
+      element.onmouseleave = null;
       return;
     }
     element.innerHTML = usageBarChartSvg(
@@ -1365,6 +1427,40 @@
       unit,
       axisFormatter
     );
+    const tooltip = document.createElement("div");
+    tooltip.className = "usage-chart-tooltip";
+    tooltip.hidden = true;
+    element.appendChild(tooltip);
+    element.onmousemove = (event) => {
+      const target = event.target;
+      if (
+        !(target instanceof Element) ||
+        !target.classList.contains("usage-chart-bar")
+      ) {
+        tooltip.hidden = true;
+        return;
+      }
+      tooltip.innerHTML =
+        `<strong>${esc(target.dataset.chartDate || "")}</strong>` +
+        `<span>${esc(target.dataset.chartValue || "0")} ${esc(target.dataset.chartUnit || "")}</span>`;
+      tooltip.hidden = false;
+      const bounds = element.getBoundingClientRect();
+      const pointerX = event.clientX - bounds.left;
+      const pointerY = event.clientY - bounds.top;
+      const width = tooltip.offsetWidth;
+      const height = tooltip.offsetHeight;
+      const left = Math.max(
+        4,
+        Math.min(pointerX - width / 2, bounds.width - width - 4)
+      );
+      let top = pointerY - height - 12;
+      if (top < 0) top = pointerY + 12;
+      tooltip.style.left = `${left}px`;
+      tooltip.style.top = `${top}px`;
+    };
+    element.onmouseleave = () => {
+      tooltip.hidden = true;
+    };
   }
 
   function renderUsagePage() {
@@ -1423,7 +1519,7 @@
       daily,
       "total_tokens",
       "usage-chart-bar-tokens",
-      "Token",
+      "Tokens",
       (value) => formatCompactNumber(value),
       tr("所选日期范围内没有 Token 消耗")
     );
@@ -1686,7 +1782,7 @@
     document.querySelectorAll("[data-usage-quick]").forEach((button) => {
       button.classList.toggle("active", button.dataset.usageQuick === quick);
     });
-    if (quick === "7" || quick === "30") {
+    if (quick === "1" || quick === "7" || quick === "30") {
       ui.usageStartDate = dateDaysAgo(Number(quick));
       ui.usageEndDate = localDateValue(new Date());
       els.usageStartDate.value = ui.usageStartDate;
@@ -1897,11 +1993,48 @@
     }
   }
 
+  function renderAutoStartSetting() {
+    els.autoStartToggle.checked = Boolean(ui.autoStart);
+    els.autoStartToggle.disabled =
+      !ui.autoStartSupported || ui.autoStartSaving;
+    els.autoStartHint.textContent = !ui.autoStartSupported
+      ? tr("当前环境不支持开机自启动，请在 macOS 应用中使用。")
+      : ui.autoStart
+        ? tr("已开启：登录 macOS 后自动启动 Span Relay")
+        : tr("关闭：登录 macOS 后不会自动启动 Span Relay");
+  }
+
+  async function saveAutoStartSetting(enabled) {
+    if (ui.autoStartSaving) return;
+    ui.autoStartSaving = true;
+    renderAutoStartSetting();
+    try {
+      const response = await api("/api/settings", "PUT", {
+        language: ui.language,
+        auto_start: Boolean(enabled),
+      });
+      const settings = response.settings || {};
+      ui.autoStart = Boolean(settings.auto_start);
+      ui.autoStartSupported = Boolean(settings.auto_start_supported);
+      if (response.version) ui.appVersion = response.version;
+      toast(ui.autoStart ? "已开启开机自启动" : "已关闭开机自启动");
+    } catch (error) {
+      toast(error.message || "保存开机自启动设置失败", "error");
+    } finally {
+      ui.autoStartSaving = false;
+      renderAutoStartSetting();
+    }
+  }
+
   async function saveLanguageSetting(language) {
     els.languageSelect.disabled = true;
     try {
       const response = await api("/api/settings", "PUT", { language });
       ui.language = response.settings.language;
+      ui.autoStart = Boolean(response.settings.auto_start);
+      ui.autoStartSupported = Boolean(
+        response.settings.auto_start_supported
+      );
       if (response.version) ui.appVersion = response.version;
       renderAll();
       renderCodexEnvironment();
@@ -2048,6 +2181,7 @@
     renderProvidersPage();
     renderModelsPage();
     renderUsagePage();
+    renderAutoStartSetting();
     applyLanguageToDom();
   }
 
@@ -2759,7 +2893,6 @@
       : "";
     if (index >= 0) provider.models[index] = draft;
     else provider.models.push(draft);
-    if (!ui.providerModal) markChanged();
     closeModelModal();
     if (ui.providerModal) {
       renderProviderModalModels();
@@ -2824,7 +2957,7 @@
     markChanged();
     if (ui.providerModal) renderProviderModalModels();
     renderAll();
-    toast(tf("已移除模型“{model}”，保存并应用后生效", { model: label }));
+    toast(tf("已移除模型“{model}”，已自动保存；点击应用后生效", { model: label }));
   }
 
   function validateDraft(requireEnabled) {
@@ -2976,24 +3109,6 @@
     return response;
   }
 
-  async function saveDraft(showMessage = true) {
-    if (ui.busy) return false;
-    ui.busy = true;
-    renderTopStatus();
-    try {
-      await saveInternal(true, false);
-      renderAll();
-      if (showMessage) toast("草稿已保存");
-      return true;
-    } catch (error) {
-      toast(error.message || "保存失败", "error");
-      return false;
-    } finally {
-      ui.busy = false;
-      renderTopStatus();
-    }
-  }
-
   async function syncWorkbuddy() {
     if (ui.busy) return;
     if (!workbuddyReady()) {
@@ -3023,6 +3138,7 @@
     ui.busy = true;
     renderTopStatus();
     try {
+      await autoSaveChain;
       await saveInternal(true, true);
       const response = await api("/api/apply", "POST", {
         restart_codex: true,
@@ -3117,7 +3233,7 @@
     els.modelCheckStatusTitle.textContent = tr(copy.status || "");
     if (state === "passed") {
       els.modelCheckStatusDetail.textContent = tf(
-        "检测通过 · HTTP {status} · {latency} ms。模型已开启，请保存并应用至 Codex。",
+        "检测通过 · HTTP {status} · {latency} ms。模型已开启并自动保存，点击应用后生效。",
         {
           status: details.status ?? 200,
           latency: details.latency ?? 0,
@@ -3177,7 +3293,7 @@
           status: result.response?.status_code ?? 200,
           latency: result.latency_ms ?? 0,
         });
-        toast("检测通过，模型已开启；保存并应用后生效");
+        toast("检测通过，模型已开启并自动保存；点击应用后生效");
         return;
       }
       const message = result.message || "测试请求失败";
@@ -3355,6 +3471,9 @@
     });
     els.languageSelect.addEventListener("change", () => {
       saveLanguageSetting(els.languageSelect.value);
+    });
+    els.autoStartToggle.addEventListener("change", () => {
+      saveAutoStartSetting(els.autoStartToggle.checked);
     });
     document.querySelectorAll("[data-settings-panel]").forEach((button) => {
       button.addEventListener("click", () => {
@@ -3620,7 +3739,6 @@
       renderAutoDispatchModal();
     });
 
-    els.saveBtn.addEventListener("click", () => saveDraft(true));
     els.applyBtn.addEventListener("click", saveAndApply);
     els.restoreBtn.addEventListener("click", restoreOriginal);
     window.addEventListener("hashchange", () => {
@@ -3648,6 +3766,9 @@
       ui.language = ["zh-CN", "zh-TW", "en", "ja"].includes(savedLanguage)
         ? savedLanguage
         : "zh-CN";
+      const savedSettings = settingsResponse.settings || {};
+      ui.autoStart = Boolean(savedSettings.auto_start);
+      ui.autoStartSupported = Boolean(savedSettings.auto_start_supported);
       ui.appVersion = settingsResponse.version || "";
       els.boot.hidden = true;
       els.app.hidden = false;
