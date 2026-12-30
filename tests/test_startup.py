@@ -88,13 +88,29 @@ class AutoStartManagerTests(unittest.TestCase):
             store = SettingsStore(Path(directory))
             self.assertEqual(
                 store.load(),
-                {"language": "zh-CN", "auto_start": False},
+                {
+                    "language": "zh-CN",
+                    "auto_start": False,
+                    "appearance": "system",
+                    "vpn_auto_connect": False,
+                },
             )
             saved = store.save(
-                {"language": "en", "auto_start": True}
+                {
+                    "language": "en",
+                    "auto_start": True,
+                    "appearance": "dark",
+                    "vpn_auto_connect": False,
+                }
             )
             self.assertEqual(
-                saved, {"language": "en", "auto_start": True}
+                saved,
+                {
+                    "language": "en",
+                    "auto_start": True,
+                    "appearance": "dark",
+                    "vpn_auto_connect": False,
+                },
             )
             self.assertEqual(store.load()["auto_start"], True)
             self.assertEqual(
@@ -102,6 +118,12 @@ class AutoStartManagerTests(unittest.TestCase):
             )
             with self.assertRaises(ValueError):
                 store.save({"language": "ja", "auto_start": "yes"})
+            with self.assertRaises(ValueError):
+                store.save({"language": "ja", "appearance": "midnight"})
+            with self.assertRaises(ValueError):
+                store.save(
+                    {"language": "ja", "vpn_auto_connect": "yes"}
+                )
 
 
 if __name__ == "__main__":

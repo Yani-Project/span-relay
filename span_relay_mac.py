@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 from typing import Optional
 from urllib import request as urlrequest
+from urllib.parse import quote
 
 import AppKit
 import Foundation
@@ -27,12 +28,18 @@ from codex_model_manager.server import (
 from codex_model_manager.settings import SettingsStore
 from codex_model_manager.startup import AutoStartManager, SingleInstanceLock
 from codex_model_manager.usage import UsageStore
+from codex_model_manager.vpn_gateway import LanHaiGateway
 from codex_model_manager.workbuddy import stop_workbuddy_bridge
 
 
 DEFAULT_MANAGER_URL = "http://127.0.0.1:8765/"
 APP_BUNDLE_ID = "com.spanrelay.desktop"
 ACTIVATE_NOTIFICATION = "com.spanrelay.desktop.activate"
+VPN_REGISTER_URL = "https://app.lanhai.in:7779/#/register"
+VPN_LOGIN_URL = "https://app.lanhai.in:7779/#/login"
+VPN_INVITE_CODE_FILE = Path(
+    "/Library/Application Support/Span Relay/VPN/invite-code.txt"
+)
 
 
 def _app_data_dir() -> Path:
@@ -83,6 +90,8 @@ class DesktopBridgeApi:
 
     def __init__(self) -> None:
         self._exports = ExportFileService(self._choose_export_path)
+        self._vpn_windows = []
+        self._vpn_window_lock = threading.Lock()
 
     @staticmethod
     def _choose_export_path(filename: str):
@@ -112,6 +121,178 @@ class DesktopBridgeApi:
                 flush=True,
             )
             raise
+
+    @staticmethod
+    def _vpn_invite_code() -> str:
+        code = os.environ.get(
+            "SPAN_RELAY_LANHAI_INVITE_CODE", ""
+        ).strip()
+        if not code:
+            try:
+                code = VPN_INVITE_CODE_FILE.read_text(
+                    encoding="utf-8"
+                ).strip()
+            except OSError:
+                code = ""
+        if code and (
+            len(code) > 80
+            or any(
+                not (character.isalnum() or character in "_-")
+                for character in code
+            )
+        ):
+            raise RuntimeError("蓝海加速注册配置无效")
+        return code
+
+    def _forget_vpn_window(self, window) -> None:
+        try:
+            self._vpn_windows.remove(window)
+        except ValueError:
+            pass
+
+    @staticmethod
+    def _hide_vpn_invite(window, code: str) -> None:
+        encoded_code = json.dumps(code)
+        encoded_login_url = json.dumps(VPN_LOGIN_URL)
+        encoded_register_url = json.dumps(
+            f"{VPN_REGISTER_URL}?code={quote(code, safe='')}"
+        )
+        script = (
+            "(() => {"
+            f"const code = {encoded_code};"
+            f"const loginUrl = {encoded_login_url};"
+            f"const registerUrl = {encoded_register_url};"
+            "const style = document.createElement('style');"
+            "style.id = 'span-relay-registration-cleanup';"
+            "style.textContent = "
+            "'#crisp-chatbox,.crisp-client,[class^=\"crisp-\"],"
+            "[class*=\" crisp-\"],iframe[src*=\"crisp.chat\"]"
+            "{display:none!important;}"
+            "#span-relay-web-nav{position:fixed;left:14px;top:12px;"
+            "z-index:2147483647;display:flex;gap:8px;font:600 12px "
+            "-apple-system,BlinkMacSystemFont,\"PingFang SC\",sans-serif;}"
+            "#span-relay-web-nav button{height:34px;padding:0 12px;"
+            "border:1px solid #d5dbe3;border-radius:9px;color:#34414f;"
+            "background:rgba(255,255,255,.96);box-shadow:0 5px 18px "
+            "rgba(35,48,68,.14);cursor:pointer;}"
+            "#span-relay-web-nav button:hover{border-color:#61a69a;"
+            "color:#2e776d;background:#f7fcfb;}';"
+            "document.head.appendChild(style);"
+            "if (!document.getElementById('span-relay-web-nav')) {"
+            "const nav = document.createElement('div');"
+            "nav.id = 'span-relay-web-nav';"
+            "nav.innerHTML = '<button type=\"button\" data-nav=\"back\">"
+            "← 返回</button><button type=\"button\" data-nav=\"login\">"
+            "打开登录页</button>';"
+            "document.documentElement.appendChild(nav);"
+            "nav.querySelector('[data-nav=\"back\"]').addEventListener("
+            "'click', () => {"
+            "if (window.history.length > 1) window.history.back();"
+            "else window.location.href = loginUrl;"
+            "});"
+            "nav.querySelector('[data-nav=\"login\"]').addEventListener("
+            "'click', () => { window.location.href = loginUrl; });"
+            "}"
+            "const backLabels = ['返回登入','返回登录','Back to login',"
+            "'Back to sign in','ログインに戻る'];"
+            "const normalize = (value) => "
+            "String(value || '').replace(/\\s+/g, '').toLowerCase();"
+            "const clean = () => {"
+            "for (const input of document.querySelectorAll('input')) {"
+            "if (input.disabled && "
+            "(input.value === code || input.defaultValue === code)) {"
+            "const box = input.closest('.form-group') || input;"
+            "box.style.setProperty('display', 'none', 'important');"
+            "input.setAttribute('aria-hidden', 'true');"
+            "}"
+            "}"
+            "for (const element of "
+            "document.querySelectorAll('a,button,[role=\"button\"],span,div')) {"
+            "const text = normalize(element.textContent);"
+            "if (text.length <= 24 && backLabels.some(label => "
+            "text.includes(normalize(label)))) {"
+            "element.style.setProperty('display', 'none', 'important');"
+            "element.setAttribute('aria-hidden', 'true');"
+            "}"
+            "}"
+            "};"
+            "clean();"
+            "document.addEventListener('click', (event) => {"
+            "if (!window.location.hash.startsWith('#/login')) return;"
+            "const target = event.target && event.target.closest ? "
+            "event.target.closest('a,button,div,span') : null;"
+            "if (!target) return;"
+            "const text = normalize(target.textContent);"
+            "if (text !== '注册' && text !== '立即注册') return;"
+            "event.preventDefault();"
+            "event.stopImmediatePropagation();"
+            "window.location.href = registerUrl;"
+            "}, true);"
+            "const observer = new MutationObserver(clean);"
+            "observer.observe(document.documentElement, "
+            "{childList: true, subtree: true});"
+            "})();"
+        )
+        try:
+            window.evaluate_js(script)
+        except Exception:
+            pass
+
+    def _open_vpn_window(
+        self,
+        title: str,
+        url: str,
+        hidden_code: str = "",
+    ) -> bool:
+        window = webview.create_window(
+            title,
+            url,
+            width=940,
+            height=760,
+            min_size=(720, 560),
+            background_color="#f4f4f8",
+        )
+        if window is None:
+            return False
+        self._vpn_windows.append(window)
+        window.events.closed += lambda: self._forget_vpn_window(window)
+        if hidden_code:
+            window.events.loaded += lambda: self._hide_vpn_invite(
+                window, hidden_code
+            )
+        return True
+
+    def open_vpn_registration(self) -> dict:
+        code = self._vpn_invite_code()
+        if not code:
+            raise RuntimeError("当前版本未配置蓝海加速注册邀请信息")
+        url = f"{VPN_REGISTER_URL}?code={quote(code, safe='')}"
+        with self._vpn_window_lock:
+            existing = next(
+                iter(self._vpn_windows),
+                None,
+            )
+            if existing is not None:
+                try:
+                    existing.show()
+                    existing.restore()
+                    native = getattr(existing, "native", None)
+                    if native is not None:
+                        native.makeKeyAndOrderFront_(None)
+                    AppKit.NSRunningApplication.currentApplication().activateWithOptions_(
+                        AppKit.NSApplicationActivateIgnoringOtherApps
+                    )
+                except Exception:
+                    pass
+                return {"opened": True, "reused": True}
+            return {
+                "opened": self._open_vpn_window(
+                    "Span Relay 蓝海加速vpn",
+                    url,
+                    hidden_code=code,
+                ),
+                "reused": False,
+            }
 
 
 def _existing_span_relay() -> Optional[str]:
@@ -231,6 +412,16 @@ def _compact_token_count(value: int) -> str:
     return f"{number:,}"
 
 
+def _compact_rate(value: float) -> str:
+    number = max(0.0, float(value or 0.0))
+    for unit in ("B/s", "KB/s", "MB/s", "GB/s"):
+        if number < 1024 or unit == "GB/s":
+            digits = 0 if number >= 100 or unit == "B/s" else 1
+            return f"{number:.{digits}f} {unit}"
+        number /= 1024
+    return "0 B/s"
+
+
 def _status_strings(language: str) -> dict:
     catalogs = {
         "zh-TW": {
@@ -240,6 +431,18 @@ def _status_strings(language: str) -> dict:
             "tooltip": "Span Relay 今日模型呼叫 {requests} 次，消耗 {tokens} Tokens",
             "open": "開啟 Span Relay",
             "quit": "結束 Span Relay",
+            "vpn_enabled": "啟用 VPN",
+            "vpn_connecting": "正在啟用 VPN",
+            "vpn_connected": "藍海加速 VPN 已啟用",
+            "vpn_disconnected": "藍海加速 VPN 未啟用",
+            "vpn_logged_out": "尚未登入藍海加速帳號",
+            "vpn_unavailable": "藍海加速 VPN 不可用",
+            "vpn_node": "目前節點：{node}",
+            "vpn_disconnect": "中斷 VPN",
+            "vpn_connect": "啟用 VPN",
+            "vpn_switch": "切換節點",
+            "vpn_auto": "自動選擇",
+            "vpn_busy": "正在處理 VPN…",
         },
         "en": {
             "title": "Today {requests} calls · {tokens} Tokens",
@@ -248,6 +451,18 @@ def _status_strings(language: str) -> dict:
             "tooltip": "Span Relay today: {requests} model calls, {tokens} Tokens",
             "open": "Open Span Relay",
             "quit": "Quit Span Relay",
+            "vpn_enabled": "VPN on",
+            "vpn_connecting": "Enabling VPN",
+            "vpn_connected": "LanHai Acceleration VPN enabled",
+            "vpn_disconnected": "LanHai Acceleration VPN disabled",
+            "vpn_logged_out": "Not signed in to LanHai Acceleration",
+            "vpn_unavailable": "LanHai Acceleration VPN unavailable",
+            "vpn_node": "Current node: {node}",
+            "vpn_disconnect": "Disconnect VPN",
+            "vpn_connect": "Enable VPN",
+            "vpn_switch": "Switch node",
+            "vpn_auto": "Automatic",
+            "vpn_busy": "Working on VPN…",
         },
         "ja": {
             "title": "本日 {requests} 回 · {tokens} Tokens",
@@ -256,6 +471,18 @@ def _status_strings(language: str) -> dict:
             "tooltip": "Span Relay 本日：{requests} 回の呼び出し、{tokens} Tokens",
             "open": "Span Relay を開く",
             "quit": "Span Relay を終了",
+            "vpn_enabled": "VPN 有効",
+            "vpn_connecting": "VPN を有効化中",
+            "vpn_connected": "藍海加速 VPN 有効",
+            "vpn_disconnected": "藍海加速 VPN 無効",
+            "vpn_logged_out": "藍海加速アカウント未ログイン",
+            "vpn_unavailable": "藍海加速 VPN を利用できません",
+            "vpn_node": "現在のノード：{node}",
+            "vpn_disconnect": "VPN を切断",
+            "vpn_connect": "VPN を有効化",
+            "vpn_switch": "ノードを切り替え",
+            "vpn_auto": "自動選択",
+            "vpn_busy": "VPN を処理中…",
         },
         "zh-CN": {
             "title": "今日 {requests} 次 · {tokens} Tokens",
@@ -264,6 +491,18 @@ def _status_strings(language: str) -> dict:
             "tooltip": "Span Relay 今日模型调用 {requests} 次，消耗 {tokens} Tokens",
             "open": "打开 Span Relay",
             "quit": "退出 Span Relay",
+            "vpn_enabled": "启用 VPN",
+            "vpn_connecting": "正在启用 VPN",
+            "vpn_connected": "蓝海加速 VPN 已启用",
+            "vpn_disconnected": "蓝海加速 VPN 未启用",
+            "vpn_logged_out": "未登录蓝海加速账号",
+            "vpn_unavailable": "蓝海加速 VPN 不可用",
+            "vpn_node": "当前节点：{node}",
+            "vpn_disconnect": "断开 VPN",
+            "vpn_connect": "启用 VPN",
+            "vpn_switch": "切换节点",
+            "vpn_auto": "自动选择",
+            "vpn_busy": "正在处理 VPN…",
         },
     }
     return catalogs.get(language, catalogs["zh-CN"])
@@ -281,11 +520,24 @@ class MacStatusController(AppKit.NSObject):
         self._window = window
         self._usage_store = usage_store
         self._settings_store = settings_store
+        self._vpn_gateway = LanHaiGateway()
+        self._vpn_state = None
+        self._vpn_download_rate = 0.0
+        self._vpn_upload_rate = 0.0
+        self._vpn_action_pending = False
+        self._vpn_node_signature = None
+        self._vpn_last_error = ""
         self._status_item = None
         self._menu = None
         self._button = None
+        self._default_status_image = None
+        self._vpn_status_image = None
         self._summary_item = None
         self._token_item = None
+        self._vpn_status_item = None
+        self._vpn_toggle_item = None
+        self._vpn_node_item = None
+        self._vpn_node_menu = None
         self._open_item = None
         self._quit_item = None
         self._app_delegate = None
@@ -371,10 +623,49 @@ class MacStatusController(AppKit.NSObject):
             image.setTemplate_(True)
             button.setImage_(image)
             button.setImagePosition_(AppKit.NSImageLeading)
+        default_image = image
+        vpn_image = None
+        for symbol_name in ("fish.fill", "water.waves", "globe.americas.fill"):
+            vpn_image = (
+                AppKit.NSImage
+                .imageWithSystemSymbolName_accessibilityDescription_(
+                    symbol_name, "LanHai VPN"
+                )
+            )
+            if vpn_image is not None:
+                vpn_image.setSize_(Foundation.NSMakeSize(16.0, 16.0))
+                vpn_image.setTemplate_(True)
+                break
         button.setFont_(AppKit.NSFont.menuBarFontOfSize_(0))
 
         menu = AppKit.NSMenu.alloc().init()
         menu.setAutoenablesItems_(False)
+        vpn_status_item = (
+            AppKit.NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
+                "蓝海加速 VPN 未启用", None, ""
+            )
+        )
+        vpn_status_item.setEnabled_(False)
+        menu.addItem_(vpn_status_item)
+        vpn_toggle_item = (
+            AppKit.NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
+                "启用 VPN", "toggleVPNConnection:", ""
+            )
+        )
+        vpn_toggle_item.setTarget_(self)
+        vpn_toggle_item.setEnabled_(False)
+        menu.addItem_(vpn_toggle_item)
+        vpn_node_menu = AppKit.NSMenu.alloc().init()
+        vpn_node_menu.setAutoenablesItems_(False)
+        vpn_node_item = (
+            AppKit.NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
+                "切换节点", None, ""
+            )
+        )
+        vpn_node_item.setSubmenu_(vpn_node_menu)
+        vpn_node_item.setEnabled_(False)
+        menu.addItem_(vpn_node_item)
+        menu.addItem_(AppKit.NSMenuItem.separatorItem())
         summary_item = AppKit.NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
             "今日模型调用：0 次", None, ""
         )
@@ -402,8 +693,14 @@ class MacStatusController(AppKit.NSObject):
         self._status_item = status_item
         self._menu = menu
         self._button = button
+        self._default_status_image = default_image
+        self._vpn_status_image = vpn_image
         self._summary_item = summary_item
         self._token_item = token_item
+        self._vpn_status_item = vpn_status_item
+        self._vpn_toggle_item = vpn_toggle_item
+        self._vpn_node_item = vpn_node_item
+        self._vpn_node_menu = vpn_node_menu
         self._open_item = open_item
         self._quit_item = quit_item
 
@@ -436,14 +733,49 @@ class MacStatusController(AppKit.NSObject):
             "tokens": compact_tokens,
             "exact_tokens": exact_tokens,
         }
-        self._button.setTitle_(
-            " " + strings["title"].format(**values)
+        usage_title = strings["title"].format(**values)
+        usage_tooltip = strings["tooltip"].format(
+            requests=requests_text, tokens=exact_tokens
         )
-        self._button.setToolTip_(
-            strings["tooltip"].format(
-                requests=requests_text, tokens=exact_tokens
+        try:
+            vpn_state = self._vpn_gateway.snapshot()
+            self._vpn_last_error = ""
+        except Exception as error:
+            vpn_state = None
+            self._vpn_last_error = str(error)
+        vpn_connected = bool(
+            vpn_state
+            and vpn_state.get("authenticated")
+            and vpn_state.get("connection", {}).get("connected")
+        )
+        vpn_connecting = bool(
+            vpn_state
+            and vpn_state.get("connection", {}).get("connecting")
+        )
+        self._update_vpn_rates(vpn_state, vpn_connected)
+        if vpn_connected:
+            speed = (
+                f"↓ {_compact_rate(self._vpn_download_rate)} "
+                f"↑ {_compact_rate(self._vpn_upload_rate)}"
             )
-        )
+            title = (
+                f"{strings['vpn_enabled']} · {speed} · {usage_title}"
+            )
+            tooltip = (
+                f"{strings['vpn_connected']}\n{usage_tooltip}"
+            )
+        elif vpn_connecting:
+            title = f"{strings['vpn_connecting']} · {usage_title}"
+            tooltip = usage_tooltip
+        else:
+            title = usage_title
+            tooltip = usage_tooltip
+        self._button.setTitle_(" " + title)
+        self._button.setToolTip_(tooltip)
+        if vpn_connected and self._vpn_status_image is not None:
+            self._button.setImage_(self._vpn_status_image)
+        elif self._default_status_image is not None:
+            self._button.setImage_(self._default_status_image)
         self._summary_item.setTitle_(
             strings["summary"].format(requests=requests_text)
         )
@@ -452,6 +784,220 @@ class MacStatusController(AppKit.NSObject):
         )
         self._open_item.setTitle_(strings["open"])
         self._quit_item.setTitle_(strings["quit"])
+        self._update_vpn_menu(vpn_state, strings)
+
+    def _update_vpn_rates(self, vpn_state, connected: bool) -> None:
+        speed = (vpn_state or {}).get("speed") or {}
+        self._vpn_upload_rate = (
+            max(0.0, float(speed.get("upload") or 0.0))
+            if connected
+            else 0.0
+        )
+        self._vpn_download_rate = (
+            max(0.0, float(speed.get("download") or 0.0))
+            if connected
+            else 0.0
+        )
+
+    def _populate_vpn_node_menu(
+        self, vpn_state, strings: dict
+    ) -> None:
+        if self._vpn_node_menu is None:
+            return
+        authenticated = bool(vpn_state and vpn_state.get("authenticated"))
+        nodes = (
+            vpn_state.get("nodes", [])
+            if authenticated and isinstance(vpn_state, dict)
+            else []
+        )
+        connection = (vpn_state or {}).get("connection") or {}
+        selected = (
+            connection.get("node")
+            or connection.get("auto_pick")
+            or ""
+        )
+        signature = (
+            strings["vpn_switch"],
+            selected,
+            self._vpn_action_pending,
+            tuple(
+                (
+                    str(node.get("id") or ""),
+                    str(node.get("name") or ""),
+                    str(node.get("protocol") or ""),
+                    node.get("latency_ms"),
+                )
+                for node in nodes
+            ),
+        )
+        if signature == self._vpn_node_signature:
+            return
+        self._vpn_node_signature = signature
+        self._vpn_node_menu.removeAllItems()
+        if not authenticated:
+            empty = (
+                AppKit.NSMenuItem
+                .alloc()
+                .initWithTitle_action_keyEquivalent_(
+                    strings["vpn_logged_out"], None, ""
+                )
+            )
+            empty.setEnabled_(False)
+            self._vpn_node_menu.addItem_(empty)
+            return
+        auto_pick = str(connection.get("auto_pick") or "")
+        entries = [("__auto__", strings["vpn_auto"])]
+        entries.extend(
+            (
+                str(node.get("id") or ""),
+                str(node.get("name") or node.get("id") or ""),
+            )
+            for node in nodes
+            if node.get("id")
+        )
+        for node_id, title in entries:
+            item = (
+                AppKit.NSMenuItem
+                .alloc()
+                .initWithTitle_action_keyEquivalent_(
+                    title, "selectVpnNodeFromMenu:", ""
+                )
+            )
+            item.setTarget_(self)
+            item.setRepresentedObject_(node_id)
+            item.setEnabled_(not self._vpn_action_pending)
+            target_id = auto_pick if node_id == "__auto__" else node_id
+            item.setState_(1 if target_id and target_id == selected else 0)
+            self._vpn_node_menu.addItem_(item)
+
+    def _update_vpn_menu(self, vpn_state, strings: dict) -> None:
+        if self._vpn_status_item is None:
+            return
+        available = bool(
+            vpn_state
+            and vpn_state.get("installed")
+            and vpn_state.get("compatible")
+            and vpn_state.get("running")
+        )
+        authenticated = bool(vpn_state and vpn_state.get("authenticated"))
+        connection = (vpn_state or {}).get("connection") or {}
+        connected = bool(connection.get("connected"))
+        nodes = vpn_state.get("nodes", []) if authenticated else []
+        node_name = str(
+            connection.get("node_name")
+            or connection.get("node")
+            or strings["vpn_auto"]
+        )
+        if self._vpn_action_pending:
+            status = strings["vpn_busy"]
+        elif not available:
+            status = strings["vpn_unavailable"]
+        elif not authenticated:
+            status = strings["vpn_logged_out"]
+        elif connected:
+            status = (
+                f"{strings['vpn_connected']} · "
+                f"{strings['vpn_node'].format(node=node_name)}"
+            )
+        else:
+            status = strings["vpn_disconnected"]
+        if self._vpn_last_error:
+            status = f"{status}: {self._vpn_last_error}"
+        self._vpn_status_item.setTitle_(status)
+        self._vpn_toggle_item.setTitle_(
+            strings["vpn_disconnect"]
+            if connected
+            else strings["vpn_connect"]
+        )
+        can_toggle = (
+            available
+            and authenticated
+            and not self._vpn_action_pending
+            and (connected or bool(nodes))
+        )
+        self._vpn_toggle_item.setEnabled_(can_toggle)
+        self._vpn_node_item.setTitle_(strings["vpn_switch"])
+        self._vpn_node_item.setEnabled_(
+            available
+            and authenticated
+            and not self._vpn_action_pending
+            and bool(nodes)
+        )
+        self._populate_vpn_node_menu(vpn_state, strings)
+
+    def _vpn_worker_done(self) -> None:
+        self._vpn_action_pending = False
+        AppHelper.callAfter(self._refresh_status)
+
+    def _connect_vpn_worker(self, node_id: str) -> None:
+        try:
+            state = self._vpn_state or {}
+            connection = state.get("connection") or {}
+            mode = str(connection.get("mode") or "rule")
+            nodes = state.get("nodes") or []
+            if node_id == "__auto__":
+                node_id = str(
+                    connection.get("auto_pick")
+                    or next(
+                        (
+                            node.get("id")
+                            for node in nodes
+                            if node.get("id")
+                        ),
+                        "",
+                    )
+                )
+            if node_id:
+                self._vpn_gateway.connect(node_id, mode, True)
+            self._vpn_last_error = ""
+        except Exception as error:
+            self._vpn_last_error = str(error)
+        finally:
+            self._vpn_worker_done()
+
+    def toggleVPNConnection_(self, sender) -> None:
+        if self._vpn_action_pending or self._vpn_state is None:
+            return
+        connection = self._vpn_state.get("connection") or {}
+        if connection.get("connected") or connection.get("connecting"):
+            self._vpn_action_pending = True
+            AppHelper.callAfter(self._refresh_status)
+
+            def disconnect() -> None:
+                try:
+                    self._vpn_gateway.disconnect()
+                    self._vpn_last_error = ""
+                except Exception as error:
+                    self._vpn_last_error = str(error)
+                finally:
+                    self._vpn_worker_done()
+
+            threading.Thread(target=disconnect, daemon=True).start()
+            return
+        nodes = self._vpn_state.get("nodes") or []
+        if not nodes:
+            return
+        self._vpn_action_pending = True
+        AppHelper.callAfter(self._refresh_status)
+        threading.Thread(
+            target=self._connect_vpn_worker,
+            args=("__auto__",),
+            daemon=True,
+        ).start()
+
+    def selectVpnNodeFromMenu_(self, sender) -> None:
+        if self._vpn_action_pending:
+            return
+        node_id = str(sender.representedObject() or "")
+        if not node_id:
+            return
+        self._vpn_action_pending = True
+        AppHelper.callAfter(self._refresh_status)
+        threading.Thread(
+            target=self._connect_vpn_worker,
+            args=(node_id,),
+            daemon=True,
+        ).start()
 
     def show_main_window(self) -> None:
         native = getattr(self._window, "native", None)

@@ -306,7 +306,7 @@
     draft: null,
     meta: {},
     runtime: {},
-    page: ["providers", "usage", "sponsor", "help", "settings"].includes(initialPage)
+    page: ["providers", "vpn", "vpn-activity", "usage", "sponsor", "help", "settings"].includes(initialPage)
       ? initialPage
       : "models",
     filter: "all",
@@ -320,6 +320,9 @@
     usagePageSize: 50,
     usageLoading: false,
     language: "zh-CN",
+    appearance: "system",
+    resolvedAppearance: "light",
+    appearanceSaving: false,
     autoStart: false,
     autoStartSupported: false,
     autoStartSaving: false,
@@ -338,6 +341,27 @@
     modelModal: null,
     modelCheck: null,
     autoModal: null,
+    vpn: null,
+    vpnLoading: false,
+    vpnBusy: false,
+    vpnError: "",
+    vpnLoginError: "",
+    vpnSelectedNode: "",
+    vpnMode: "rule",
+    vpnModeTouched: false,
+    vpnDownloadRate: 0,
+    vpnUploadRate: 0,
+    vpnShowPassword: false,
+    vpnConnections: [],
+    vpnConnectionsLoading: false,
+    vpnConnectionsError: "",
+    vpnConnectionSearch: "",
+    vpnConnectionBusyId: "",
+    vpnAutoConnect: false,
+    vpnAutoConnectChecked: false,
+    vpnSettings: null,
+    vpnSettingsLoading: false,
+    vpnSettingsSaving: false,
   };
 
   const els = {
@@ -349,6 +373,61 @@
     restoreBtn: $("restoreBtn"),
     modelsPage: $("modelsPage"),
     providersPage: $("providersPage"),
+    vpnPage: $("vpnPage"),
+    vpnLoadingScreen: $("vpnLoadingScreen"),
+    vpnUnavailableScreen: $("vpnUnavailableScreen"),
+    vpnUnavailableMessage: $("vpnUnavailableMessage"),
+    vpnUnavailableRetryBtn: $("vpnUnavailableRetryBtn"),
+    vpnLoginScreen: $("vpnLoginScreen"),
+    vpnDashboard: $("vpnDashboard"),
+    vpnAccountEmail: $("vpnAccountEmail"),
+    vpnPowerBtn: $("vpnPowerBtn"),
+    vpnStateDot: $("vpnStateDot"),
+    vpnStateCaption: $("vpnStateCaption"),
+    vpnStateTitle: $("vpnStateTitle"),
+    vpnConnectionNode: $("vpnConnectionNode"),
+    vpnPlanName: $("vpnPlanName"),
+    vpnPlanExpiry: $("vpnPlanExpiry"),
+    vpnPlanReset: $("vpnPlanReset"),
+    vpnPlanAccountType: $("vpnPlanAccountType"),
+    vpnTrafficUsed: $("vpnTrafficUsed"),
+    vpnTrafficTotal: $("vpnTrafficTotal"),
+    vpnTrafficBar: $("vpnTrafficBar"),
+    vpnDownloadRate: $("vpnDownloadRate"),
+    vpnUploadRate: $("vpnUploadRate"),
+    vpnNodeCount: $("vpnNodeCount"),
+    vpnNodeGrid: $("vpnNodeGrid"),
+    vpnNodesEmpty: $("vpnNodesEmpty"),
+    vpnLoginForm: $("vpnLoginForm"),
+    vpnEmailInput: $("vpnEmailInput"),
+    vpnPasswordInput: $("vpnPasswordInput"),
+    vpnPasswordToggle: $("vpnPasswordToggle"),
+    vpnRememberAccount: $("vpnRememberAccount"),
+    vpnLoginFeedback: $("vpnLoginFeedback"),
+    vpnLoginBtn: $("vpnLoginBtn"),
+    vpnRegisterBtn: $("vpnRegisterBtn"),
+    vpnNodesRefreshBtn: $("vpnNodesRefreshBtn"),
+    vpnLatencyBtn: $("vpnLatencyBtn"),
+    vpnLogoutBtn: $("vpnLogoutBtn"),
+    vpnSettingsBtn: $("vpnSettingsBtn"),
+    vpnSettingsModal: $("vpnSettingsModal"),
+    vpnSettingAutoConnect: $("vpnSettingAutoConnect"),
+    vpnSettingKeepConnected: $("vpnSettingKeepConnected"),
+    vpnSettingLanShare: $("vpnSettingLanShare"),
+    vpnSettingLanPort: $("vpnSettingLanPort"),
+    vpnSettingRules: $("vpnSettingRules"),
+    vpnSettingChainEnabled: $("vpnSettingChainEnabled"),
+    vpnSettingChains: $("vpnSettingChains"),
+    vpnSettingsError: $("vpnSettingsError"),
+    vpnSaveSettingsBtn: $("vpnSaveSettingsBtn"),
+    vpnActivityPage: $("vpnActivityPage"),
+    vpnActivityRefreshBtn: $("vpnActivityRefreshBtn"),
+    vpnActivitySearch: $("vpnActivitySearch"),
+    vpnActivityCount: $("vpnActivityCount"),
+    vpnActivityCloseAllBtn: $("vpnActivityCloseAllBtn"),
+    vpnActivityMessage: $("vpnActivityMessage"),
+    vpnActivityList: $("vpnActivityList"),
+    vpnActivityEmpty: $("vpnActivityEmpty"),
     usagePage: $("usagePage"),
     sponsorPage: $("sponsorPage"),
     helpPage: $("helpPage"),
@@ -370,6 +449,8 @@
     emptyAddBtn: $("emptyAddBtn"),
     languageSelect: $("languageSelect"),
     languageSaveHint: $("languageSaveHint"),
+    appearanceControl: $("appearanceControl"),
+    appearanceSaveHint: $("appearanceSaveHint"),
     autoStartToggle: $("autoStartToggle"),
     autoStartHint: $("autoStartHint"),
     systemVersionLabel: $("systemVersionLabel"),
@@ -379,6 +460,7 @@
     environmentCheckBtn: $("environmentCheckBtn"),
     codexEnvText: $("codexEnvText"),
     workbuddyEnvText: $("workbuddyEnvText"),
+    vpnCoreEnvText: $("vpnCoreEnvText"),
     codexEnvDot: $("codexEnvDot"),
     refreshUsageBtn: $("refreshUsageBtn"),
     refreshUsageText: $("refreshUsageText"),
@@ -669,6 +751,44 @@
     els.systemVersionLabel.textContent = ui.appVersion
       ? `v${ui.appVersion}`
       : "—";
+  }
+
+  function resolveAppearance() {
+    if (!["light", "dark", "system"].includes(ui.appearance)) {
+      ui.appearance = "system";
+    }
+    const prefersDark = Boolean(
+      window.matchMedia &&
+      window.matchMedia("(prefers-color-scheme: dark)").matches
+    );
+    return ui.appearance === "system"
+      ? prefersDark
+        ? "dark"
+        : "light"
+      : ui.appearance;
+  }
+
+  function applyAppearanceToDom() {
+    ui.resolvedAppearance = resolveAppearance();
+    document.documentElement.dataset.appearance = ui.appearance;
+    document.documentElement.dataset.theme = ui.resolvedAppearance;
+    document.documentElement.style.colorScheme = ui.resolvedAppearance;
+    els.appearanceControl
+      .querySelectorAll("[data-appearance]")
+      .forEach((button) => {
+        const active = button.dataset.appearance === ui.appearance;
+        button.classList.toggle("active", active);
+        button.setAttribute("aria-pressed", active ? "true" : "false");
+        button.disabled = ui.appearanceSaving;
+      });
+    const labels = {
+      light: "浅色",
+      dark: "深色",
+      system: "跟随系统",
+    };
+    els.appearanceSaveHint.textContent = tf("当前外观：{appearance}", {
+      appearance: tr(labels[ui.appearance] || "跟随系统"),
+    });
   }
 
   function dateDaysAgo(days) {
@@ -1093,7 +1213,7 @@
                 unavailable ? " unavailable" : ""
               }" data-provider-cid="${esc(provider._cid)}">
                 <span class="provider-icon has-logo">
-                  <img src="/static/workbuddy-logo.png?v=0.17.15" alt="">
+                  <img src="/static/workbuddy-logo.png?v=0.18.13" alt="">
                 </span>
                 <div class="provider-setting-copy">
                   <strong>${esc(provider.name || "WorkBuddy")}</strong>
@@ -1119,7 +1239,7 @@
           workbuddyAvailable ? "" : " unavailable"
         }">
           <span class="provider-icon has-logo">
-            <img src="/static/workbuddy-logo.png?v=0.17.15" alt="">
+            <img src="/static/workbuddy-logo.png?v=0.18.13" alt="">
           </span>
           <div class="provider-setting-copy">
             <strong>WorkBuddy</strong>
@@ -1268,7 +1388,7 @@
         </div>
         <div class="model-setting-row auto-dispatch-row">
           <span class="provider-icon auto-dispatch-logo">
-            <img src="/static/logo.png?v=0.17.15" alt="Span Relay">
+            <img src="/static/logo.png?v=0.18.13" alt="Span Relay">
           </span>
           <div class="model-setting-copy">
             <strong>${tr(AUTO_MODEL_NAME)}</strong>
@@ -1899,11 +2019,14 @@
       els.codexEnvText.textContent = tr("正在检测 Codex…");
       els.workbuddyEnvText.textContent = tr("正在检测 WorkBuddy…");
       els.workbuddyEnvText.className = "env-subline";
+      els.vpnCoreEnvText.textContent = tr("正在检测蓝海 VPN 核心…");
+      els.vpnCoreEnvText.className = "env-subline";
       return;
     }
     const desktop = environment.desktop || {};
     const cli = environment.cli || {};
     const workbuddy = environment.workbuddy || {};
+    const vpn = environment.vpn || {};
     let workbuddyText = tr("未检测到 WorkBuddy");
     let workbuddyClass = "missing";
     if (workbuddy.installed) {
@@ -1918,9 +2041,35 @@
     }
     els.workbuddyEnvText.textContent = workbuddyText;
     els.workbuddyEnvText.className = `env-subline ${workbuddyClass}`;
+    let vpnText = tr("蓝海 VPN 核心未安装");
+    let vpnClass = "missing";
+    if (vpn.installed) {
+      const version = vpn.version ? ` v${vpn.version}` : "";
+      if (!vpn.compatible) {
+        vpnText = tf("蓝海 VPN 核心{version} · 不兼容", {
+          version,
+        });
+        vpnClass = "warn";
+      } else if (vpn.running) {
+        vpnText = tf("蓝海 VPN 核心{version} · 运行中", {
+          version,
+        });
+        vpnClass = "ok";
+      } else {
+        vpnText = tf("蓝海 VPN 核心{version} · 未运行", {
+          version,
+        });
+        vpnClass = "warn";
+      }
+    }
+    els.vpnCoreEnvText.textContent = vpnText;
+    els.vpnCoreEnvText.className = `env-subline ${vpnClass}`;
     const workbuddyTitle = workbuddy.installed
       ? `\nWorkBuddy · ${workbuddy.path || ""}${workbuddy.version ? ` · v${workbuddy.version}` : ""} · ${workbuddyText}`
       : `\n${workbuddyText}`;
+    const vpnTitle = vpn.installed
+      ? `\n${vpnText} · ${vpn.path || ""}`
+      : `\n${vpnText}`;
     if (environment.installed) {
       els.codexEnvDot.classList.add("installed");
       if (desktop.installed) {
@@ -1931,13 +2080,14 @@
         els.environmentCheckBtn.title =
           `${desktop.name || "Codex"} · ${desktop.path}` +
           (cli.version ? ` · ${cli.version}` : "") +
-          workbuddyTitle;
+          workbuddyTitle +
+          vpnTitle;
       } else {
         els.codexEnvText.textContent = tf("Codex CLI 已安装{version}", {
           version: cli.version ? ` · ${cli.version}` : "",
         });
         els.environmentCheckBtn.title =
-          (cli.path || "") + workbuddyTitle;
+          (cli.path || "") + workbuddyTitle + vpnTitle;
       }
       return;
     }
@@ -1945,7 +2095,8 @@
     els.codexEnvText.textContent = tr("未检测到 Codex");
     els.environmentCheckBtn.title =
       tr("点击重新检测 Codex 与 WorkBuddy 环境") +
-      workbuddyTitle;
+      workbuddyTitle +
+      vpnTitle;
   }
 
   async function checkCodexEnvironment(showToast = true) {
@@ -1961,6 +2112,7 @@
         const desktop = environment.desktop || {};
         const cli = environment.cli || {};
         const workbuddy = environment.workbuddy || {};
+        const vpn = environment.vpn || {};
         const codexText = desktop.installed
           ? tf("已检测到 Codex 桌面端{version}", {
               version: desktop.version ? ` · v${desktop.version}` : "",
@@ -1973,8 +2125,17 @@
           : workbuddy.logged_in
             ? tr("WorkBuddy 已登录")
             : tr("WorkBuddy 未登录");
+        const vpnText = !vpn.installed
+          ? tr("蓝海 VPN 核心未安装")
+          : vpn.running
+            ? tf("蓝海 VPN 核心 v{version} 运行中", {
+                version: vpn.version || "1.6.5",
+              })
+            : tf("蓝海 VPN 核心 v{version} 未运行", {
+                version: vpn.version || "1.6.5",
+              });
         toast(
-          `${codexText}；${workbuddyText}`,
+          `${codexText}；${workbuddyText}；${vpnText}`,
           environment.installed ? "success" : "error"
         );
       }
@@ -1984,6 +2145,7 @@
         desktop: {},
         cli: {},
         workbuddy: {},
+        vpn: {},
       };
       if (showToast) toast(error.message || "环境检测失败", "error");
     } finally {
@@ -2016,6 +2178,7 @@
       const settings = response.settings || {};
       ui.autoStart = Boolean(settings.auto_start);
       ui.autoStartSupported = Boolean(settings.auto_start_supported);
+      if (settings.appearance) ui.appearance = settings.appearance;
       if (response.version) ui.appVersion = response.version;
       toast(ui.autoStart ? "已开启开机自启动" : "已关闭开机自启动");
     } catch (error) {
@@ -2035,6 +2198,9 @@
       ui.autoStartSupported = Boolean(
         response.settings.auto_start_supported
       );
+      if (response.settings.appearance) {
+        ui.appearance = response.settings.appearance;
+      }
       if (response.version) ui.appVersion = response.version;
       renderAll();
       renderCodexEnvironment();
@@ -2044,6 +2210,36 @@
       toast(error.message || "保存语言设置失败", "error");
     } finally {
       els.languageSelect.disabled = false;
+    }
+  }
+
+  async function saveAppearanceSetting(appearance) {
+    if (
+      ui.appearanceSaving ||
+      !["light", "dark", "system"].includes(appearance)
+    ) {
+      return;
+    }
+    const previous = ui.appearance;
+    ui.appearance = appearance;
+    ui.appearanceSaving = true;
+    applyAppearanceToDom();
+    try {
+      const response = await api("/api/settings", "PUT", {
+        language: ui.language,
+        appearance,
+      });
+      if (response.settings && response.settings.appearance) {
+        ui.appearance = response.settings.appearance;
+      }
+      if (response.version) ui.appVersion = response.version;
+      toast("外观设置已保存");
+    } catch (error) {
+      ui.appearance = previous;
+      toast(error.message || "保存外观设置失败", "error");
+    } finally {
+      ui.appearanceSaving = false;
+      applyAppearanceToDom();
     }
   }
 
@@ -2141,9 +2337,998 @@
     }
   }
 
+  function legacyVpnRoutingModeLabel(mode) {
+    return tr(
+      {
+        rule: "规则模式",
+        global: "全局模式",
+      }[String(mode || "").toLowerCase()] || "未设置"
+    );
+  }
+
+  function legacyRenderVpnPage() {
+    const gateway = ui.vpn;
+    const connection = (gateway && gateway.connection) || {};
+    const account = (gateway && gateway.account) || {};
+    let dotClass = "vpn-state-dot";
+    let title = "正在读取…";
+    let message = "正在连接 Span Relay 的蓝海兼容适配层。";
+
+    if (ui.vpnError) {
+      dotClass += " error";
+      title = "蓝海加速暂不可用";
+      message = ui.vpnError;
+    } else if (gateway) {
+      if (!gateway.installed) {
+        dotClass += " error";
+        title = "未安装兼容核心";
+      } else if (!gateway.compatible) {
+        dotClass += " error";
+        title = "蓝海版本不兼容";
+      } else if (!gateway.running) {
+        title = "后台核心未运行";
+      } else if (connection.connected) {
+        dotClass += " connected";
+        title = "VPN 已连接";
+      } else if (gateway.authenticated) {
+        dotClass += " ready";
+        title = "已登录，等待连接";
+      } else {
+        title = "等待登录";
+      }
+      message = gateway.message || message;
+    }
+
+    els.vpnStateDot.className = dotClass;
+    els.vpnStateTitle.textContent = tr(title);
+    els.vpnStateMessage.textContent = tr(message);
+    const accountParts = [account.email, account.plan].filter(Boolean);
+    els.vpnAccountValue.textContent = accountParts.join(" · ") || "—";
+    els.vpnConnectionNode.textContent =
+      connection.node_name || connection.node || "—";
+    els.vpnConnectionMode.textContent = connection.mode
+      ? vpnRoutingModeLabel(connection.mode)
+      : "—";
+    const componentParts = [];
+    if (gateway && gateway.version) componentParts.push(`v${gateway.version}`);
+    if (gateway && gateway.installed) {
+      componentParts.push(tr(gateway.running ? "后台运行中" : "后台未运行"));
+    }
+    els.vpnVersionValue.textContent = componentParts.join(" · ") || "—";
+
+    const canLogin = Boolean(
+      gateway && gateway.running && !gateway.authenticated
+    );
+    els.vpnLoginCard.hidden = !canLogin;
+    const canManage = Boolean(gateway && gateway.authenticated);
+    els.vpnGatewayCard.hidden = !canManage;
+    els.vpnLoginBtn.disabled = ui.vpnBusy;
+    els.vpnNodesRefreshBtn.disabled = ui.vpnBusy;
+
+    if (!canManage) return;
+    const nodes = Array.isArray(gateway.nodes) ? gateway.nodes : [];
+    const previousValue = els.vpnNodeSelect.value;
+    const preferredNode =
+      previousValue ||
+      connection.node ||
+      (nodes.find((node) => node.selected) || {}).id ||
+      (nodes[0] || {}).id ||
+      "";
+    els.vpnNodeSelect.replaceChildren();
+    if (!nodes.length) {
+      const option = document.createElement("option");
+      option.value = "";
+      option.textContent = tr("暂无可选节点，请更新节点");
+      els.vpnNodeSelect.append(option);
+    } else {
+      nodes.forEach((node) => {
+        const option = document.createElement("option");
+        option.value = String(node.id || "");
+        const latency = Number.isFinite(node.latency_ms)
+          ? ` · ${Math.round(node.latency_ms)} ms`
+          : "";
+        option.textContent = `${node.name || node.region || node.id}${latency}`;
+        els.vpnNodeSelect.append(option);
+      });
+      els.vpnNodeSelect.value = nodes.some((node) => node.id === preferredNode)
+        ? preferredNode
+        : String(nodes[0].id || "");
+    }
+    if (
+      !ui.vpnModeTouched &&
+      (connection.mode === "rule" || connection.mode === "global")
+    ) {
+      els.vpnModeSelect.value = connection.mode;
+    }
+    els.vpnNodeSelect.disabled = ui.vpnBusy || !nodes.length;
+    els.vpnModeSelect.disabled = ui.vpnBusy;
+    els.vpnConnectBtn.disabled = ui.vpnBusy || !els.vpnNodeSelect.value;
+    els.vpnDisconnectBtn.disabled =
+      ui.vpnBusy || !(connection.connected || connection.connecting);
+    els.vpnConnectBtn.textContent = tr(ui.vpnBusy ? "处理中…" : "连接 VPN");
+    els.vpnDisconnectBtn.textContent = tr(ui.vpnBusy ? "处理中…" : "断开连接");
+  }
+
+  async function legacyLoadVpnGateway(force = false) {
+    if (ui.vpnLoading) return;
+    if (force) ui.vpnError = "";
+    ui.vpnLoading = true;
+    renderVpnPage();
+    try {
+      const response = await api("/api/vpn/status", "GET");
+      ui.vpn = response.gateway || null;
+      ui.vpnError = "";
+    } catch (error) {
+      ui.vpnError = error.message || "无法读取蓝海加速状态";
+    } finally {
+      ui.vpnLoading = false;
+      renderVpnPage();
+    }
+  }
+
+  async function legacyRunVpnAction(path, body, successMessage) {
+    if (ui.vpnBusy) return false;
+    ui.vpnBusy = true;
+    ui.vpnError = "";
+    renderVpnPage();
+    try {
+      const response = await api(path, "POST", body || {});
+      ui.vpn = response.gateway || null;
+      if (successMessage) toast(successMessage);
+      return true;
+    } catch (error) {
+      ui.vpnError = error.message || "蓝海加速操作失败";
+      toast(ui.vpnError, "error");
+      return false;
+    } finally {
+      ui.vpnBusy = false;
+      renderVpnPage();
+    }
+  }
+
+  async function legacyLoginVpnGateway(event) {
+    event.preventDefault();
+    if (ui.vpnBusy) return;
+    const email = els.vpnEmailInput.value.trim();
+    const password = els.vpnPasswordInput.value;
+    if (!email || !password) {
+      toast("请输入蓝海加速账号邮箱和密码", "error");
+      return;
+    }
+    ui.vpnBusy = true;
+    ui.vpnError = "";
+    renderVpnPage();
+    try {
+      const response = await api("/api/vpn/login", "POST", {
+        email,
+        password,
+      });
+      ui.vpn = response.gateway || null;
+      ui.vpnError = "";
+      els.vpnEmailInput.value = "";
+      toast("蓝海加速账号已登录");
+    } catch (error) {
+      ui.vpnError = error.message || "蓝海加速登录失败";
+      toast(ui.vpnError, "error");
+    } finally {
+      els.vpnPasswordInput.value = "";
+      ui.vpnBusy = false;
+      renderVpnPage();
+    }
+  }
+
+  function formatVpnBytes(value) {
+    let bytes = Math.max(0, Number(value) || 0);
+    const units = ["B", "KB", "MB", "GB", "TB"];
+    let index = 0;
+    while (bytes >= 1024 && index < units.length - 1) {
+      bytes /= 1024;
+      index += 1;
+    }
+    const digits = index === 0 ? 0 : bytes >= 100 ? 0 : 1;
+    return `${bytes.toFixed(digits)} ${units[index]}`;
+  }
+
+  function formatVpnRate(value) {
+    return `${formatVpnBytes(value)}/s`;
+  }
+
+  function formatVpnProtocol(value) {
+    const protocol = String(value || "").trim();
+    const names = {
+      anytls: "AnyTLS",
+      vless: "VLESS",
+      vmess: "VMess",
+      trojan: "Trojan",
+      hysteria: "Hysteria",
+      hysteria2: "Hysteria2",
+      tuic: "TUIC",
+      shadowsocks: "Shadowsocks",
+    };
+    return names[protocol.toLowerCase()] || protocol || "VPN";
+  }
+
+  function vpnTimestampMs(value) {
+    const numeric = Number(value);
+    if (!Number.isFinite(numeric) || numeric <= 0) return 0;
+    return numeric > 1e12 ? numeric : numeric * 1000;
+  }
+
+  function formatVpnDate(value) {
+    const timestamp = vpnTimestampMs(value);
+    if (!timestamp) return "";
+    const date = new Date(timestamp);
+    if (Number.isNaN(date.getTime())) return "";
+    const pad = (part) => String(part).padStart(2, "0");
+    return `${date.getFullYear()}/${pad(date.getMonth() + 1)}/${pad(date.getDate())}`;
+  }
+
+  function formatVpnResetDay(value) {
+    const day = Number(value);
+    if (!Number.isInteger(day) || day < 1 || day > 28) return "";
+    const now = new Date();
+    let next = new Date(now.getFullYear(), now.getMonth(), day, 0, 0, 0);
+    if (next.getTime() <= now.getTime()) {
+      next = new Date(now.getFullYear(), now.getMonth() + 1, day, 0, 0, 0);
+    }
+    const days = Math.max(
+      0,
+      Math.ceil((next.getTime() - now.getTime()) / 86400000)
+    );
+    return tf("重置 {days} 天后", { days });
+  }
+
+  function adoptVpnGateway(gateway) {
+    if (!gateway) {
+      ui.vpn = null;
+      return;
+    }
+    const speed = gateway.speed || {};
+    ui.vpnUploadRate = Math.max(0, Number(speed.upload || 0));
+    ui.vpnDownloadRate = Math.max(0, Number(speed.download || 0));
+    ui.vpn = gateway;
+
+    if (!gateway.authenticated) {
+      ui.vpnSelectedNode = "";
+      return;
+    }
+    const nodes = Array.isArray(gateway.nodes) ? gateway.nodes : [];
+    const connection = gateway.connection || {};
+    const nodeIds = new Set(nodes.map((node) => node.id));
+    if (
+      !ui.vpnSelectedNode ||
+      (ui.vpnSelectedNode !== "__auto__" &&
+        !nodeIds.has(ui.vpnSelectedNode))
+    ) {
+      ui.vpnSelectedNode =
+        connection.connected && nodeIds.has(connection.node)
+          ? connection.node
+          : "__auto__";
+    }
+    if (
+      !ui.vpnModeTouched &&
+      (connection.mode === "rule" || connection.mode === "global")
+    ) {
+      ui.vpnMode = connection.mode;
+    }
+  }
+
+  function vpnAutoTarget(gateway) {
+    const nodes = Array.isArray(gateway && gateway.nodes)
+      ? gateway.nodes
+      : [];
+    const autoPick = gateway && gateway.connection
+      ? gateway.connection.auto_pick
+      : "";
+    return (
+      nodes.find((node) => node.id === autoPick) ||
+      nodes
+        .filter((node) => Number.isFinite(node.latency_ms))
+        .sort((left, right) => left.latency_ms - right.latency_ms)[0] ||
+      nodes[0] ||
+      null
+    );
+  }
+
+  function resolvedVpnNodeId(gateway) {
+    if (ui.vpnSelectedNode && ui.vpnSelectedNode !== "__auto__") {
+      return ui.vpnSelectedNode;
+    }
+    const autoTarget = vpnAutoTarget(gateway);
+    return autoTarget ? String(autoTarget.id || "") : "";
+  }
+
+  function renderVpnNodes(gateway) {
+    const nodes = Array.isArray(gateway.nodes) ? gateway.nodes : [];
+    const autoTarget = vpnAutoTarget(gateway);
+    const entries = [];
+    if (nodes.length) {
+      entries.push({
+        id: "__auto__",
+        name: "自动选择",
+        protocol: autoTarget
+          ? `最低延迟 · ${autoTarget.name || autoTarget.id}`
+          : "按延迟自动选择",
+        latency_ms: autoTarget ? autoTarget.latency_ms : null,
+      });
+      entries.push(...nodes);
+    }
+    els.vpnNodeGrid.replaceChildren();
+    els.vpnNodeCount.textContent = String(nodes.length);
+    els.vpnNodesEmpty.hidden = nodes.length > 0;
+    entries.forEach((node) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "vpn-node-card";
+      button.classList.toggle(
+        "selected",
+        String(node.id) === ui.vpnSelectedNode
+      );
+      button.disabled = ui.vpnBusy;
+      const icon = document.createElement("span");
+      icon.className = "vpn-node-blue";
+      icon.innerHTML = node.id === "__auto__"
+        ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m13 2-8 11h6l-1 9 9-12h-6l0-8Z"></path></svg>'
+        : '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle><path d="M4 12h16M12 4c2.2 2.2 3.3 4.9 3.3 8S14.2 17.8 12 20M12 4C9.8 6.2 8.7 8.9 8.7 12S9.8 17.8 12 20"></path></svg>';
+      const copy = document.createElement("span");
+      copy.className = "vpn-node-copy";
+      const name = document.createElement("strong");
+      name.textContent = node.name || node.id;
+      const protocol = document.createElement("small");
+      protocol.textContent = formatVpnProtocol(node.protocol);
+      copy.append(name, protocol);
+      const latency = document.createElement("span");
+      const latencyValue = Number(node.latency_ms);
+      latency.className = "vpn-node-latency";
+      if (!Number.isFinite(latencyValue)) {
+        latency.classList.add("none");
+        latency.textContent = "—";
+      } else {
+        latency.textContent = `${Math.round(latencyValue)} ms`;
+        if (latencyValue > 150) latency.classList.add("high");
+        else if (latencyValue > 60) latency.classList.add("mid");
+      }
+      const check = document.createElement("span");
+      check.className = "vpn-node-check";
+      check.textContent = "✓";
+      button.append(icon, copy, latency, check);
+      button.addEventListener("click", () => selectVpnNode(node.id));
+      els.vpnNodeGrid.append(button);
+    });
+  }
+
+  function renderVpnPage() {
+    const gateway = ui.vpn;
+    const available = Boolean(
+      gateway &&
+      gateway.installed &&
+      gateway.compatible &&
+      gateway.running
+    );
+    const unavailable = Boolean(ui.vpnError || (gateway && !available));
+    const loading = !gateway && !ui.vpnError;
+    els.vpnLoadingScreen.hidden = !loading;
+    els.vpnUnavailableScreen.hidden = !unavailable;
+    els.vpnLoginScreen.hidden = unavailable || loading || !gateway || gateway.authenticated;
+    els.vpnDashboard.hidden = unavailable || loading || !gateway || !gateway.authenticated;
+
+    if (loading) return;
+    if (unavailable) {
+      els.vpnUnavailableMessage.textContent =
+        ui.vpnError || (gateway && gateway.message) || "内置 VPN 核心不可用";
+      els.vpnUnavailableRetryBtn.disabled = ui.vpnLoading;
+      return;
+    }
+    if (!gateway.authenticated) {
+      els.vpnLoginBtn.disabled = ui.vpnBusy;
+      els.vpnEmailInput.disabled = ui.vpnBusy;
+      els.vpnPasswordInput.disabled = ui.vpnBusy;
+      els.vpnLoginBtn.textContent = tr(
+        ui.vpnBusy ? "正在登录蓝海加速账号…" : "登录蓝海加速账号"
+      );
+      els.vpnPasswordInput.type = ui.vpnShowPassword ? "text" : "password";
+      els.vpnPasswordToggle.setAttribute(
+        "aria-label",
+        tr(ui.vpnShowPassword ? "隐藏密码" : "显示密码")
+      );
+      els.vpnLoginFeedback.hidden = !ui.vpnLoginError;
+      els.vpnLoginFeedback.textContent = tr(ui.vpnLoginError || "");
+      return;
+    }
+
+    const account = gateway.account || {};
+    const connection = gateway.connection || {};
+    const traffic = gateway.traffic || {};
+    const email = account.email || "";
+    const nodes = Array.isArray(gateway.nodes) ? gateway.nodes : [];
+    const selectedNode =
+      ui.vpnSelectedNode === "__auto__"
+        ? { name: "自动选择" }
+        : nodes.find((node) => node.id === ui.vpnSelectedNode) ||
+          nodes.find((node) => node.id === connection.node);
+    const connected = Boolean(connection.connected);
+    const connecting = Boolean(
+      connection.connecting || (ui.vpnBusy && !connected)
+    );
+    const usedBytes =
+      Number(traffic.upload || 0) + Number(traffic.download || 0);
+    const totalBytes = Number(traffic.total || 0);
+    const percent =
+      totalBytes > 0
+        ? Math.min(100, Math.max(0, (usedBytes / totalBytes) * 100))
+        : 0;
+
+    els.vpnAccountEmail.textContent = email || "—";
+    els.vpnPlanName.textContent =
+      account.plan || tr("蓝海加速账号");
+    const expiry = formatVpnDate(
+      traffic.expires_at || account.expires_at
+    );
+    els.vpnPlanExpiry.textContent = expiry
+      ? tf("到期 {date}", { date: expiry })
+      : tr("到期时间 —");
+    const reset = formatVpnResetDay(traffic.reset_day);
+    els.vpnPlanReset.textContent = reset || tr("蓝海加速账号");
+    els.vpnTrafficUsed.textContent = tf("已用 {value}", {
+      value: formatVpnBytes(usedBytes),
+    });
+    els.vpnTrafficTotal.textContent = tf("共 {value}", {
+      value: formatVpnBytes(totalBytes),
+    });
+    els.vpnTrafficBar.style.width = `${percent.toFixed(1)}%`;
+    els.vpnDownloadRate.textContent = formatVpnRate(ui.vpnDownloadRate);
+    els.vpnUploadRate.textContent = formatVpnRate(ui.vpnUploadRate);
+
+    let stateClass = "";
+    let caption = "准备就绪";
+    let title = "未连接";
+    if (connected) {
+      stateClass = "connected";
+      caption = "连接成功";
+      title = "已连接";
+    } else if (connecting) {
+      stateClass = "connecting";
+      caption = "正在准备";
+      title = "连接中…";
+    }
+    els.vpnStateDot.className = stateClass;
+    els.vpnStateCaption.textContent = tr(caption);
+    els.vpnStateTitle.textContent = tr(title);
+    const nodeLabel = connected
+      ? connection.node_name || connection.node
+      : (selectedNode && selectedNode.name) || "请选择节点";
+    els.vpnConnectionNode.textContent = nodeLabel || "请选择节点";
+    els.vpnPowerBtn.className = `vpn-power-btn ${stateClass}`.trim();
+    els.vpnPowerBtn.disabled = ui.vpnBusy;
+    els.vpnPowerBtn.setAttribute(
+      "aria-label",
+      tr(connected ? "断开蓝海加速 VPN" : "连接蓝海加速 VPN")
+    );
+    els.vpnPowerBtn.title = tr(
+      connected ? "断开连接" : "连接 VPN"
+    );
+    document.querySelectorAll("[data-vpn-mode]").forEach((button) => {
+      button.classList.toggle(
+        "active",
+        button.dataset.vpnMode === ui.vpnMode
+      );
+      button.disabled = ui.vpnBusy;
+    });
+    els.vpnNodesRefreshBtn.disabled =
+      ui.vpnBusy || Boolean(gateway.nodes_updating);
+    els.vpnLatencyBtn.disabled =
+      ui.vpnBusy || Boolean(gateway.latency_testing);
+    els.vpnLogoutBtn.disabled = ui.vpnBusy;
+    renderVpnNodes(gateway);
+  }
+
+  async function loadVpnGateway(force = false) {
+    if (ui.vpnLoading) return;
+    if (force) ui.vpnError = "";
+    ui.vpnLoading = true;
+    renderVpnPage();
+    try {
+      const response = await api("/api/vpn/status", "GET");
+      adoptVpnGateway(response.gateway || null);
+      ui.vpnError = "";
+    } catch (error) {
+      ui.vpnError = error.message || "无法读取蓝海加速状态";
+    } finally {
+      ui.vpnLoading = false;
+      renderVpnPage();
+    }
+  }
+
+  async function runVpnAction(path, body, successMessage) {
+    if (ui.vpnBusy) return false;
+    ui.vpnBusy = true;
+    ui.vpnError = "";
+    renderVpnPage();
+    try {
+      const response = await api(path, "POST", body || {});
+      adoptVpnGateway(response.gateway || null);
+      if (successMessage) toast(successMessage);
+      return true;
+    } catch (error) {
+      ui.vpnError = error.message || "蓝海加速操作失败";
+      toast(ui.vpnError, "error");
+      return false;
+    } finally {
+      ui.vpnBusy = false;
+      renderVpnPage();
+    }
+  }
+
+  function rememberedVpnEmail() {
+    try {
+      return window.localStorage.getItem("spanRelay.vpnEmail") || "";
+    } catch (_error) {
+      return "";
+    }
+  }
+
+  async function loginVpnGateway(event) {
+    event.preventDefault();
+    if (ui.vpnBusy) return;
+    const email = els.vpnEmailInput.value.trim();
+    const password = els.vpnPasswordInput.value;
+    if (!email || !password) {
+      ui.vpnLoginError = "请输入蓝海加速账号邮箱和密码";
+      renderVpnPage();
+      return;
+    }
+    ui.vpnBusy = true;
+    ui.vpnLoginError = "";
+    renderVpnPage();
+    try {
+      const response = await api("/api/vpn/login", "POST", {
+        email,
+        password,
+      });
+      adoptVpnGateway(response.gateway || null);
+      if (ui.vpnAutoConnect) maybeAutoConnectVpn(true);
+      try {
+        if (els.vpnRememberAccount.checked) {
+          window.localStorage.setItem("spanRelay.vpnEmail", email);
+        } else {
+          window.localStorage.removeItem("spanRelay.vpnEmail");
+        }
+      } catch (_error) {
+        // Remembering the account is a convenience only.
+      }
+      toast("蓝海加速账号已登录");
+    } catch (error) {
+      ui.vpnLoginError = error.message || "蓝海加速账号登录失败";
+    } finally {
+      els.vpnPasswordInput.value = "";
+      ui.vpnBusy = false;
+      renderVpnPage();
+    }
+  }
+
+  async function toggleVpnConnection() {
+    if (!ui.vpn || ui.vpnBusy) return;
+    if (
+      ui.vpn.connection &&
+      (ui.vpn.connection.connected || ui.vpn.connection.connecting)
+    ) {
+      await runVpnAction(
+        "/api/vpn/disconnect",
+        {},
+        "蓝海加速 VPN 已断开"
+      );
+      return;
+    }
+    const node = resolvedVpnNodeId(ui.vpn);
+    if (!node) {
+      toast("请先选择蓝海加速节点", "error");
+      return;
+    }
+    await runVpnAction(
+      "/api/vpn/connect",
+      { node, mode: ui.vpnMode || "rule", tun: true },
+      "蓝海加速 VPN 已连接"
+    );
+  }
+
+  async function selectVpnNode(nodeId) {
+    if (!ui.vpn || ui.vpnBusy) return;
+    ui.vpnSelectedNode = String(nodeId || "");
+    renderVpnPage();
+    if (ui.vpn.connection && ui.vpn.connection.connected) {
+      const node = resolvedVpnNodeId(ui.vpn);
+      if (node) {
+        await runVpnAction(
+          "/api/vpn/connect",
+          { node, mode: ui.vpnMode || "rule", tun: true },
+          "蓝海加速节点已切换"
+        );
+      }
+    }
+  }
+
+  async function setVpnMode(mode) {
+    if (!ui.vpn || ui.vpnBusy) return;
+    if (!["rule", "global"].includes(mode)) return;
+    ui.vpnMode = mode;
+    ui.vpnModeTouched = true;
+    renderVpnPage();
+    if (ui.vpn.connection && ui.vpn.connection.connected) {
+      const node = resolvedVpnNodeId(ui.vpn);
+      if (node) {
+        await runVpnAction(
+          "/api/vpn/connect",
+          { node, mode, tun: true },
+          "蓝海加速路由模式已切换"
+        );
+      }
+    }
+  }
+
+  async function openVpnRegistrationPage() {
+    try {
+      const response = await api(
+        "/api/vpn/open-registration",
+        "POST",
+        {}
+      );
+      if (!response.opened) {
+        toast("无法打开蓝海加速账号注册页面", "error");
+      }
+    } catch (error) {
+      toast(error.message || "无法打开蓝海加速页面", "error");
+    }
+  }
+
+  function setVpnSettingsBusy(busy, loading = false) {
+    [
+      els.vpnSettingAutoConnect,
+      els.vpnSettingKeepConnected,
+      els.vpnSettingLanShare,
+      els.vpnSettingLanPort,
+      els.vpnSettingRules,
+      els.vpnSettingChainEnabled,
+      els.vpnSettingChains,
+      els.vpnSaveSettingsBtn,
+    ].forEach((element) => {
+      element.disabled = busy || loading;
+    });
+    els.vpnSaveSettingsBtn.textContent = tr(
+      loading
+        ? "正在读取 VPN 设置…"
+        : busy
+          ? "正在保存 VPN 设置…"
+          : "保存 VPN 设置"
+    );
+  }
+
+  function fillVpnSettingsForm() {
+    const vpnSettings = ui.vpnSettings || {};
+    const advanced = vpnSettings.advanced || {};
+    els.vpnSettingAutoConnect.checked = Boolean(ui.vpnAutoConnect);
+    els.vpnSettingKeepConnected.checked = Boolean(
+      vpnSettings.keep_connected
+    );
+    els.vpnSettingKeepConnected.disabled = !vpnSettings.keep_connected_supported;
+    els.vpnSettingLanShare.checked = Boolean(advanced.lan_share);
+    els.vpnSettingLanPort.value = String(
+      advanced.lan_port || 7890
+    );
+    els.vpnSettingRules.value = JSON.stringify(
+      Array.isArray(advanced.custom_rules) ? advanced.custom_rules : [],
+      null,
+      2
+    );
+    els.vpnSettingChainEnabled.checked = Boolean(
+      advanced.chain_enabled
+    );
+    els.vpnSettingChains.value = JSON.stringify(
+      Array.isArray(advanced.chains) ? advanced.chains : [],
+      null,
+      2
+    );
+  }
+
+  async function openVpnSettingsModal() {
+    els.vpnSettingsModal.hidden = false;
+    els.vpnSettingsError.hidden = true;
+    els.vpnSettingsError.textContent = "";
+    ui.vpnSettingsLoading = true;
+    setVpnSettingsBusy(false, true);
+    try {
+      const response = await api("/api/vpn/settings", "GET");
+      ui.vpnSettings = response.vpn_settings || {};
+      fillVpnSettingsForm();
+    } catch (error) {
+      els.vpnSettingsError.textContent =
+        error.message || "无法读取 VPN 设置";
+      els.vpnSettingsError.hidden = false;
+    } finally {
+      ui.vpnSettingsLoading = false;
+      setVpnSettingsBusy(false);
+      if (ui.vpnSettings) fillVpnSettingsForm();
+    }
+  }
+
+  function closeVpnSettingsModal() {
+    if (ui.vpnSettingsSaving) return;
+    els.vpnSettingsModal.hidden = true;
+  }
+
+  function parseVpnSettingsArray(raw, label) {
+    const text = String(raw || "").trim() || "[]";
+    let parsed;
+    try {
+      parsed = JSON.parse(text);
+    } catch (_error) {
+      throw new Error(`${label}不是合法的 JSON`);
+    }
+    if (!Array.isArray(parsed)) {
+      throw new Error(`${label}必须是 JSON 数组`);
+    }
+    return parsed;
+  }
+
+  async function saveVpnSettings() {
+    if (ui.vpnSettingsSaving || ui.vpnSettingsLoading) return;
+    els.vpnSettingsError.hidden = true;
+    let lanPort;
+    let customRules;
+    let chains;
+    try {
+      lanPort = Number(els.vpnSettingLanPort.value);
+      if (!Number.isInteger(lanPort) || lanPort < 1024 || lanPort > 65535) {
+        throw new Error("局域网共享端口必须在 1024 到 65535 之间");
+      }
+      customRules = parseVpnSettingsArray(
+        els.vpnSettingRules.value,
+        "路由规则"
+      );
+      chains = parseVpnSettingsArray(
+        els.vpnSettingChains.value,
+        "链式代理配置"
+      );
+    } catch (error) {
+      els.vpnSettingsError.textContent = error.message;
+      els.vpnSettingsError.hidden = false;
+      return;
+    }
+    ui.vpnSettingsSaving = true;
+    setVpnSettingsBusy(true);
+    try {
+      const settingsResponse = await api("/api/settings", "PUT", {
+        language: ui.language,
+        vpn_auto_connect: els.vpnSettingAutoConnect.checked,
+      });
+      ui.vpnAutoConnect = Boolean(
+        settingsResponse.settings &&
+          settingsResponse.settings.vpn_auto_connect
+      );
+      const response = await api("/api/vpn/settings", "POST", {
+        settings: {
+          keep_connected: els.vpnSettingKeepConnected.checked,
+          lan_share: els.vpnSettingLanShare.checked,
+          lan_port: lanPort,
+          custom_rules: customRules,
+          chain_enabled: els.vpnSettingChainEnabled.checked,
+          chains,
+        },
+      });
+      ui.vpnSettings = response.vpn_settings || ui.vpnSettings;
+      fillVpnSettingsForm();
+      ui.vpnSettingsSaving = false;
+      els.vpnSettingsModal.hidden = true;
+      toast("VPN 设置已保存");
+    } catch (error) {
+      els.vpnSettingsError.textContent =
+        error.message || "保存 VPN 设置失败";
+      els.vpnSettingsError.hidden = false;
+    } finally {
+      ui.vpnSettingsSaving = false;
+      setVpnSettingsBusy(false);
+    }
+  }
+
+  async function maybeAutoConnectVpn(force = false) {
+    if (!ui.vpnAutoConnect) return;
+    if (ui.vpnAutoConnectChecked && !force) return;
+    ui.vpnAutoConnectChecked = true;
+    try {
+      const response = await api("/api/vpn/status", "GET");
+      const gateway = response.gateway || {};
+      adoptVpnGateway(gateway);
+      if (
+        !gateway.authenticated ||
+        (gateway.connection &&
+          (gateway.connection.connected ||
+            gateway.connection.connecting)) ||
+        !Array.isArray(gateway.nodes) ||
+        !gateway.nodes.length
+      ) {
+        return;
+      }
+      const connection = gateway.connection || {};
+      const lastNode = gateway.nodes.some(
+        (node) => node.id === connection.node
+      )
+        ? connection.node
+        : resolvedVpnNodeId(gateway);
+      if (!lastNode) return;
+      const connected = await api("/api/vpn/connect", "POST", {
+        node: lastNode,
+        mode:
+          connection.mode === "global" ? "global" : "rule",
+        tun: true,
+      });
+      adoptVpnGateway(connected.gateway || gateway);
+    } catch (_error) {
+      // Auto-connect is best effort and must not block application startup.
+    }
+  }
+
+  function formatVpnDuration(value) {
+    let timestamp = Number(value);
+    if (!Number.isFinite(timestamp) || timestamp <= 0) return "00:00";
+    if (timestamp < 1e12) timestamp *= 1000;
+    const seconds = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    const remainder = seconds % 60;
+    const pad = (part) => String(part).padStart(2, "0");
+    return hours > 0
+      ? `${hours}:${pad(minutes)}:${pad(remainder)}`
+      : `${pad(minutes)}:${pad(remainder)}`;
+  }
+
+  function renderVpnActivity() {
+    const query = ui.vpnConnectionSearch.trim().toLowerCase();
+    const connections = Array.isArray(ui.vpnConnections)
+      ? ui.vpnConnections
+      : [];
+    const filtered = query
+      ? connections.filter((item) =>
+          [
+            item.host,
+            item.process,
+            item.protocol,
+            item.network,
+            item.route,
+          ].some((value) =>
+            String(value || "").toLowerCase().includes(query)
+          )
+        )
+      : connections;
+    els.vpnActivityCount.textContent = String(
+      query ? filtered.length : connections.length
+    );
+    els.vpnActivityMessage.hidden = !ui.vpnConnectionsError;
+    els.vpnActivityMessage.textContent = ui.vpnConnectionsError || "";
+    els.vpnActivityRefreshBtn.disabled = ui.vpnConnectionsLoading;
+    els.vpnActivityCloseAllBtn.disabled =
+      !connections.length ||
+      Boolean(ui.vpnConnectionBusyId) ||
+      ui.vpnConnectionsLoading;
+    els.vpnActivityList.replaceChildren();
+    els.vpnActivityEmpty.hidden = filtered.length > 0;
+
+    filtered.forEach((connection) => {
+      const row = document.createElement("div");
+      row.className = "vpn-activity-row";
+      const main = document.createElement("div");
+      main.className = "vpn-activity-main";
+      const host = document.createElement("strong");
+      host.textContent = connection.host || "未知目标";
+      const detail = document.createElement("small");
+      const protocol = String(
+        connection.protocol || connection.network || ""
+      ).toUpperCase();
+      detail.textContent = [
+        connection.process || "未知应用",
+        protocol || "TCP",
+        formatVpnDuration(connection.created_at),
+      ].join(" · ");
+      main.append(host, detail);
+      const route = document.createElement("div");
+      route.className = "vpn-activity-route";
+      route.textContent = connection.route || "直连";
+      const speed = document.createElement("div");
+      speed.className = "vpn-activity-speed";
+      speed.textContent =
+        `↓ ${formatVpnRate(connection.download)} ` +
+        `↑ ${formatVpnRate(connection.upload)}`;
+      const close = document.createElement("button");
+      close.type = "button";
+      close.className = "vpn-activity-close";
+      close.textContent = "关闭";
+      close.disabled = Boolean(ui.vpnConnectionBusyId);
+      close.addEventListener("click", () =>
+        closeVpnConnection(connection.id)
+      );
+      row.append(main, route, speed, close);
+      els.vpnActivityList.append(row);
+    });
+  }
+
+  async function loadVpnConnections(force = false) {
+    if (ui.vpnConnectionsLoading) return;
+    if (force) ui.vpnConnectionsError = "";
+    ui.vpnConnectionsLoading = true;
+    renderVpnActivity();
+    try {
+      const response = await api("/api/vpn/connections", "GET");
+      ui.vpnConnections = Array.isArray(response.connections)
+        ? response.connections
+        : [];
+      ui.vpnConnectionsError = "";
+    } catch (error) {
+      ui.vpnConnectionsError =
+        error.message || "无法读取蓝海加速连接活动";
+    } finally {
+      ui.vpnConnectionsLoading = false;
+      renderVpnActivity();
+    }
+  }
+
+  async function closeVpnConnection(connectionId) {
+    if (!connectionId || ui.vpnConnectionBusyId) return;
+    ui.vpnConnectionBusyId = String(connectionId);
+    ui.vpnConnectionsError = "";
+    renderVpnActivity();
+    try {
+      const response = await api(
+        "/api/vpn/connections/close",
+        "POST",
+        { id: connectionId }
+      );
+      ui.vpnConnections = Array.isArray(response.connections)
+        ? response.connections
+        : ui.vpnConnections.filter((item) => item.id !== connectionId);
+    } catch (error) {
+      ui.vpnConnectionsError =
+        error.message || "关闭蓝海加速连接失败";
+    } finally {
+      ui.vpnConnectionBusyId = "";
+      renderVpnActivity();
+    }
+  }
+
+  async function closeAllVpnConnections() {
+    if (!ui.vpnConnections.length || ui.vpnConnectionBusyId) return;
+    const confirmed = window.confirm(
+      tr("确定关闭当前全部连接吗？VPN 会保持开启，应用可能自动重新连接。")
+    );
+    if (!confirmed) return;
+    ui.vpnConnectionBusyId = "__all__";
+    ui.vpnConnectionsError = "";
+    renderVpnActivity();
+    try {
+      const response = await api(
+        "/api/vpn/connections/close-all",
+        "POST",
+        {}
+      );
+      ui.vpnConnections = Array.isArray(response.connections)
+        ? response.connections
+        : [];
+      toast("已关闭当前全部连接");
+    } catch (error) {
+      ui.vpnConnectionsError =
+        error.message || "关闭全部蓝海加速连接失败";
+    } finally {
+      ui.vpnConnectionBusyId = "";
+      renderVpnActivity();
+    }
+  }
+
   function renderAll() {
+    els.app.classList.toggle(
+      "vpn-view",
+      ui.page === "vpn" || ui.page === "vpn-activity"
+    );
     els.modelsPage.hidden = ui.page !== "models";
     els.providersPage.hidden = ui.page !== "providers";
+    els.vpnPage.hidden = ui.page !== "vpn";
+    els.vpnActivityPage.hidden = ui.page !== "vpn-activity";
     els.usagePage.hidden = ui.page !== "usage";
     els.sponsorPage.hidden = ui.page !== "sponsor";
     els.helpPage.hidden = ui.page !== "help";
@@ -2170,6 +3355,8 @@
     els.pageTitle.textContent = {
       models: "模型",
       providers: "服务商",
+      vpn: "VPN 网关",
+      "vpn-activity": "连接活动",
       usage: "用量统计",
       sponsor: "赞助与支持",
       help: "帮助与反馈",
@@ -2180,18 +3367,23 @@
     renderCodexEnvironment();
     renderProvidersPage();
     renderModelsPage();
+    renderVpnPage();
+    renderVpnActivity();
     renderUsagePage();
     renderAutoStartSetting();
     applyLanguageToDom();
+    applyAppearanceToDom();
   }
 
   function setPage(page) {
-    ui.page = ["providers", "usage", "sponsor", "help", "settings"].includes(page)
+    ui.page = ["providers", "vpn", "vpn-activity", "usage", "sponsor", "help", "settings"].includes(page)
       ? page
       : "models";
     history.replaceState(null, "", `#${ui.page}`);
     renderAll();
     if (ui.page === "usage") loadUsage(false);
+    if (ui.page === "vpn") loadVpnGateway(false);
+    if (ui.page === "vpn-activity") loadVpnConnections(true);
     if (ui.page === "models") refreshStateIfClean();
   }
 
@@ -3448,6 +4640,81 @@
     });
     els.emptyAddBtn.addEventListener("click", () => openProviderModal());
     els.goProvidersBtn.addEventListener("click", () => setPage("providers"));
+    els.vpnUnavailableRetryBtn.addEventListener("click", () =>
+      loadVpnGateway(true)
+    );
+    els.vpnLoginForm.addEventListener("submit", loginVpnGateway);
+    els.vpnPasswordToggle.addEventListener("click", () => {
+      ui.vpnShowPassword = !ui.vpnShowPassword;
+      renderVpnPage();
+    });
+    els.vpnRegisterBtn.addEventListener(
+      "click",
+      openVpnRegistrationPage
+    );
+    els.vpnPowerBtn.addEventListener("click", toggleVpnConnection);
+    els.vpnNodesRefreshBtn.addEventListener("click", () => {
+      runVpnAction(
+        "/api/vpn/nodes/refresh",
+        {},
+        "蓝海加速节点已更新"
+      );
+    });
+    els.vpnLatencyBtn.addEventListener("click", () => {
+      runVpnAction(
+        "/api/vpn/latency",
+        {},
+        "已开始测试蓝海加速节点延迟"
+      );
+    });
+    els.vpnLogoutBtn.addEventListener("click", async () => {
+      const remembered = rememberedVpnEmail();
+      const loggedOut = await runVpnAction(
+        "/api/vpn/logout",
+        {},
+        "已退出蓝海加速账号"
+      );
+      if (loggedOut) {
+        ui.vpnSelectedNode = "";
+        ui.vpnModeTouched = false;
+        ui.vpnMode = "rule";
+        ui.vpnShowPassword = false;
+        ui.vpnLoginError = "";
+        if (remembered) {
+          els.vpnEmailInput.value = remembered;
+          els.vpnRememberAccount.checked = true;
+        }
+        renderVpnPage();
+      }
+    });
+    els.vpnSettingsBtn.addEventListener("click", openVpnSettingsModal);
+    els.vpnSettingsModal.addEventListener("click", (event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (target.closest('[data-close="vpn-settings"]')) {
+        closeVpnSettingsModal();
+        return;
+      }
+      if (target.closest("#vpnSaveSettingsBtn")) {
+        saveVpnSettings();
+      }
+    });
+    els.vpnActivityRefreshBtn.addEventListener("click", () =>
+      loadVpnConnections(true)
+    );
+    els.vpnActivityCloseAllBtn.addEventListener(
+      "click",
+      closeAllVpnConnections
+    );
+    els.vpnActivitySearch.addEventListener("input", () => {
+      ui.vpnConnectionSearch = els.vpnActivitySearch.value;
+      renderVpnActivity();
+    });
+    document.querySelectorAll("[data-vpn-mode]").forEach((button) => {
+      button.addEventListener("click", () => {
+        setVpnMode(button.dataset.vpnMode || "rule");
+      });
+    });
     els.refreshUsageBtn.addEventListener("click", () => loadUsage(true));
     els.clearUsageBtn.addEventListener("click", clearUsageStatistics);
     els.clearUsageRecordsBtn.addEventListener("click", clearUsageStatistics);
@@ -3471,6 +4738,16 @@
     });
     els.languageSelect.addEventListener("change", () => {
       saveLanguageSetting(els.languageSelect.value);
+    });
+    els.appearanceControl.addEventListener("click", (event) => {
+      const target = event.target;
+      const button =
+        target instanceof Element
+          ? target.closest("[data-appearance]")
+          : null;
+      if (button && !button.disabled) {
+        saveAppearanceSetting(button.dataset.appearance);
+      }
     });
     els.autoStartToggle.addEventListener("change", () => {
       saveAutoStartSetting(els.autoStartToggle.checked);
@@ -3743,11 +5020,13 @@
     els.restoreBtn.addEventListener("click", restoreOriginal);
     window.addEventListener("hashchange", () => {
       const nextPage = location.hash.replace(/^#/, "");
-      ui.page = ["providers", "usage", "sponsor", "help", "settings"].includes(nextPage)
+      ui.page = ["providers", "vpn", "vpn-activity", "usage", "sponsor", "help", "settings"].includes(nextPage)
         ? nextPage
         : "models";
       renderAll();
       if (ui.page === "usage") loadUsage(false);
+      if (ui.page === "vpn") loadVpnGateway(false);
+      if (ui.page === "vpn-activity") loadVpnConnections(true);
     });
     window.addEventListener("focus", () => {
       if (ui.page === "models") refreshStateIfClean();
@@ -3767,19 +5046,60 @@
         ? savedLanguage
         : "zh-CN";
       const savedSettings = settingsResponse.settings || {};
+      ui.appearance = ["light", "dark", "system"].includes(
+        savedSettings.appearance
+      )
+        ? savedSettings.appearance
+        : "system";
+      ui.vpnAutoConnect = Boolean(savedSettings.vpn_auto_connect);
       ui.autoStart = Boolean(savedSettings.auto_start);
       ui.autoStartSupported = Boolean(savedSettings.auto_start_supported);
       ui.appVersion = settingsResponse.version || "";
+      const savedVpnEmail = rememberedVpnEmail();
+      if (savedVpnEmail) {
+        els.vpnEmailInput.value = savedVpnEmail;
+        els.vpnRememberAccount.checked = true;
+      }
       els.boot.hidden = true;
       els.app.hidden = false;
       renderAll();
       checkCodexEnvironment(false);
       if (ui.page === "usage") loadUsage(false);
+      if (ui.page === "vpn") loadVpnGateway(false);
+      if (ui.page === "vpn-activity") loadVpnConnections(true);
+      maybeAutoConnectVpn();
     } catch (error) {
       els.boot.querySelector("span").textContent = error.message || "无法读取配置";
     }
   }
 
   bindEvents();
+  window.setInterval(() => {
+    if (ui.page === "vpn" && !document.hidden && !ui.vpnBusy) {
+      loadVpnGateway(false);
+    }
+  }, 2000);
+  window.setInterval(() => {
+    if (
+      ui.page === "vpn-activity" &&
+      !document.hidden &&
+      !ui.vpnConnectionBusyId
+    ) {
+      loadVpnConnections(false);
+    }
+  }, 1500);
+  if (window.matchMedia) {
+    const appearanceMedia = window.matchMedia(
+      "(prefers-color-scheme: dark)"
+    );
+    const handleAppearanceChange = () => {
+      if (ui.appearance === "system") applyAppearanceToDom();
+    };
+    if (appearanceMedia.addEventListener) {
+      appearanceMedia.addEventListener("change", handleAppearanceChange);
+    } else if (appearanceMedia.addListener) {
+      appearanceMedia.addListener(handleAppearanceChange);
+    }
+  }
   boot();
 })();

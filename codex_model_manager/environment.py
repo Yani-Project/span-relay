@@ -194,6 +194,28 @@ def detect_workbuddy_environment() -> Dict[str, Any]:
     }
 
 
+def detect_vpn_environment() -> Dict[str, Any]:
+    try:
+        from .vpn_gateway import LanHaiGateway
+
+        gateway = LanHaiGateway()
+        return {
+            "name": "蓝海加速 VPN 核心",
+            **gateway.runtime_info(),
+            "path": str(gateway.helper_dir),
+        }
+    except Exception:
+        return {
+            "name": "蓝海加速 VPN 核心",
+            "installed": False,
+            "compatible": False,
+            "running": False,
+            "version": "",
+            "source": "",
+            "path": "",
+        }
+
+
 def detect_codex_environment() -> Dict[str, Any]:
     desktop: Optional[Dict[str, Any]] = None
     for candidate in _desktop_app_candidates():
@@ -249,6 +271,7 @@ def detect_codex_environment() -> Dict[str, Any]:
             "version": "",
             "regions": [],
         }
+    vpn = detect_vpn_environment()
     return {
         "installed": installed,
         "desktop": desktop
@@ -263,6 +286,7 @@ def detect_codex_environment() -> Dict[str, Any]:
         },
         "cli": cli,
         "workbuddy": workbuddy,
+        "vpn": vpn,
     }
 
 

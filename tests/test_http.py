@@ -106,10 +106,38 @@ class ManagerHTTPTests(unittest.TestCase):
         self.assertNotIn("启动时自动强制测试", html)
         self.assertIn('id="sendTestBtn"', html)
         self.assertIn('id="usagePage"', html)
+        self.assertIn('id="vpnPage"', html)
+        self.assertIn('data-page="vpn"', html)
+        self.assertIn('id="vpnLoginForm"', html)
+        self.assertIn("登录蓝海加速账号", html)
+        self.assertIn(
+            "这里登录的是蓝海加速账号，不是 Span Relay 账号。", html
+        )
+        self.assertIn("注册蓝海加速账号", html)
+        self.assertIn('id="vpnDashboard"', html)
+        self.assertIn('id="vpnPowerBtn"', html)
+        self.assertIn('id="vpnSettingsBtn"', html)
+        self.assertIn('id="vpnSettingsModal"', html)
+        self.assertIn('id="vpnSettingAutoConnect"', html)
+        self.assertIn('id="vpnSettingKeepConnected"', html)
+        self.assertIn('id="vpnSettingLanShare"', html)
+        self.assertIn('id="vpnSettingRules"', html)
+        self.assertIn('id="vpnSettingChains"', html)
+        self.assertIn('id="vpnActivityPage"', html)
+        self.assertIn('data-page="vpn-activity"', html)
+        self.assertIn('id="vpnActivitySearch"', html)
+        self.assertNotIn('id="vpnRefreshBtn"', html)
+        self.assertNotIn('id="vpnDashboardMessage"', html)
+        self.assertNotIn("Span Relay 内置核心", html)
+        self.assertIn('sidebar-group-label">网关</span>', html)
+        self.assertLess(
+            html.index('data-page="usage"'),
+            html.index('aria-label="网关设置"'),
+        )
         self.assertIn('id="settingsPage"', html)
         self.assertIn('id="sponsorPage"', html)
         self.assertIn('data-page="sponsor"', html)
-        self.assertIn('/static/sponsor-code.jpg?v=0.17.15', html)
+        self.assertIn('/static/sponsor-code.jpg?v=0.18.13', html)
         self.assertLess(
             html.index('data-page="sponsor"'),
             html.index('data-page="help"'),
@@ -280,6 +308,8 @@ class ManagerHTTPTests(unittest.TestCase):
         )["settings"]
         self.assertTrue(initial["auto_start_supported"])
         self.assertFalse(initial["auto_start"])
+        self.assertEqual(initial["appearance"], "system")
+        self.assertFalse(initial["vpn_auto_connect"])
 
         state_data = json.loads(self.request("GET", "/api/state")["raw"])
         headers = {
@@ -312,6 +342,29 @@ class ManagerHTTPTests(unittest.TestCase):
         self.assertEqual(disabled["status"], 200)
         self.assertFalse(json.loads(disabled["raw"])["settings"]["auto_start"])
         self.assertEqual(fake.calls, [True, False])
+
+        dark = self.request(
+            "PUT",
+            "/api/settings",
+            {"language": "zh-CN", "appearance": "dark"},
+            headers,
+        )
+        self.assertEqual(dark["status"], 200)
+        self.assertEqual(
+            json.loads(dark["raw"])["settings"]["appearance"], "dark"
+        )
+        auto_connect = self.request(
+            "PUT",
+            "/api/settings",
+            {"language": "zh-CN", "vpn_auto_connect": True},
+            headers,
+        )
+        self.assertEqual(auto_connect["status"], 200)
+        self.assertTrue(
+            json.loads(auto_connect["raw"])["settings"][
+                "vpn_auto_connect"
+            ]
+        )
 
         invalid = self.request(
             "PUT",
@@ -898,6 +951,174 @@ class ManagerHTTPTests(unittest.TestCase):
             catalog["models"][0]["display_name"],
             catalog["models"][0]["slug"],
         )
+
+    def test_vpn_gateway_endpoints_require_csrf_and_delegate(self):
+        class FakeGateway:
+            def __init__(self):
+                self.login_args = None
+                self.connected = None
+
+            def snapshot(self):
+                return {
+                    "installed": True,
+                    "running": True,
+                    "authenticated": True,
+                    "nodes": [{"id": "hk-01", "name": "香港一区"}],
+                }
+
+            def login(self, email, password):
+                self.login_args = (email, password)
+                return self.snapshot()
+
+            def connect(self, node, mode, tun):
+                self.connected = (node, mode, tun)
+                return self.snapshot()
+
+            def disconnect(self):
+                self.connected = None
+                return self.snapshot()
+
+            def refresh_nodes(self):
+                return self.snapshot()
+
+            def test_latency(self):
+                return self.snapshot()
+
+            def logout(self):
+                self.connected = None
+                return self.snapshot()
+
+            def connections(self):
+                return [
+                    {
+                        "id": "conn-1",
+                        "host": "api.example.com:443",
+                    }
+                ]
+
+            def close_connection(self, connection_id):
+                self.closed_connection = connection_id
+                return []
+
+            def close_all_connections(self):
+                return []
+
+            def settings(self):
+                return {
+                    "keep_connected": False,
+                    "keep_connected_supported": True,
+                    "advanced": {
+                        "lan_share": False,
+                        "lan_port": 7890,
+                        "custom_rules": [],
+                        "chain_enabled": False,
+                        "chains": [],
+                    },
+                }
+
+            def save_settings(self, settings):
+                self.saved_settings = settings
+                return self.settings()
+
+        fake = FakeGateway()
+        self.server.vpn_gateway = fake
+        status = self.request("GET", "/api/vpn/status")
+        self.assertEqual(status["status"], 200)
+        self.assertTrue(
+            json.loads(status["raw"])["gateway"]["installed"]
+        )
+
+        denied = self.request(
+            "POST",
+            "/api/vpn/login",
+            {"email": "owner@example.com", "password": "pw"},
+        )
+        self.assertEqual(denied["status"], 403)
+        self.assertIsNone(fake.login_args)
+
+        token = json.loads(self.request("GET", "/api/state")["raw"])[
+            "csrf_token"
+        ]
+        headers = {"X-Manager-Token": token}
+        login = self.request(
+            "POST",
+            "/api/vpn/login",
+            {"email": "owner@example.com", "password": "pw"},
+            headers,
+        )
+        self.assertEqual(login["status"], 200)
+        self.assertEqual(
+            fake.login_args, ("owner@example.com", "pw")
+        )
+        self.assertNotIn("pw", login["raw"].decode("utf-8"))
+
+        connected = self.request(
+            "POST",
+            "/api/vpn/connect",
+            {"node": "hk-01", "mode": "global", "tun": True},
+            headers,
+        )
+        self.assertEqual(connected["status"], 200)
+        self.assertEqual(
+            fake.connected, ("hk-01", "global", True)
+        )
+        latency = self.request("POST", "/api/vpn/latency", {}, headers)
+        self.assertEqual(latency["status"], 200)
+        logout = self.request("POST", "/api/vpn/logout", {}, headers)
+        self.assertEqual(logout["status"], 200)
+        self.assertIsNone(fake.connected)
+        connections = self.request("GET", "/api/vpn/connections")
+        self.assertEqual(connections["status"], 200)
+        self.assertEqual(
+            json.loads(connections["raw"])["connections"][0]["id"],
+            "conn-1",
+        )
+        closed = self.request(
+            "POST",
+            "/api/vpn/connections/close",
+            {"id": "conn-1"},
+            headers,
+        )
+        self.assertEqual(closed["status"], 200)
+        self.assertEqual(fake.closed_connection, "conn-1")
+        vpn_settings = self.request("GET", "/api/vpn/settings")
+        self.assertEqual(vpn_settings["status"], 200)
+        saved_settings = self.request(
+            "POST",
+            "/api/vpn/settings",
+            {
+                "settings": {
+                    "keep_connected": True,
+                    "lan_share": False,
+                }
+            },
+            headers,
+        )
+        self.assertEqual(saved_settings["status"], 200)
+        self.assertEqual(
+            fake.saved_settings,
+            {"keep_connected": True, "lan_share": False},
+        )
+
+        class NativeOpener:
+            def __init__(self):
+                self.calls = 0
+
+            def open_vpn_registration(self):
+                self.calls += 1
+                return {"opened": True}
+
+        opener = NativeOpener()
+        self.server.native_exporter = opener
+        registration = self.request(
+            "POST",
+            "/api/vpn/open-registration",
+            {},
+            headers,
+        )
+        self.assertEqual(registration["status"], 200)
+        self.assertTrue(json.loads(registration["raw"])["opened"])
+        self.assertEqual(opener.calls, 1)
 
 
 if __name__ == "__main__":

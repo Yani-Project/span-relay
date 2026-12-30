@@ -6,12 +6,12 @@
   <meta name="color-scheme" content="light">
   <meta name="manager-token" content="__MANAGER_TOKEN__">
   <title>Span Relay</title>
-  <link rel="stylesheet" href="/static/app.css?v=0.17.15">
+  <link rel="stylesheet" href="/static/app.css?v=0.18.13">
 </head>
 <body>
   <div id="boot" class="boot">
     <div class="boot-logo" aria-hidden="true">
-  <img src="/static/logo.png?v=0.17.15" alt="">
+  <img src="/static/logo.png?v=0.18.13" alt="">
     </div>
     <div>
       <strong>Span Relay</strong>
@@ -23,7 +23,7 @@
     <aside class="shell-sidebar">
       <div class="sidebar-brand">
         <div class="brand-logo" aria-hidden="true">
-          <img src="/static/logo.png?v=0.17.15" alt="">
+          <img src="/static/logo.png?v=0.18.13" alt="">
         </div>
         <div class="brand-copy">
           <div class="brand-title">
@@ -52,6 +52,20 @@
         </nav>
       </div>
 
+      <div class="sidebar-group">
+        <span class="sidebar-group-label">网关</span>
+        <nav class="sidebar-nav" aria-label="网关设置">
+          <button class="nav-item" type="button" data-page="vpn">
+            <span class="nav-icon" aria-hidden="true">⇄</span>
+            <span>VPN 网关</span>
+          </button>
+          <button class="nav-item" type="button" data-page="vpn-activity">
+            <span class="nav-icon" aria-hidden="true">⌁</span>
+            <span>连接活动</span>
+          </button>
+        </nav>
+      </div>
+
       <div class="sidebar-spacer"></div>
       <div class="sidebar-bottom">
         <button id="environmentCheckBtn" class="sidebar-env-entry" type="button" title="点击重新检测 Codex 与 WorkBuddy 环境">
@@ -65,6 +79,7 @@
             <strong>环境检测</strong>
             <small id="codexEnvText">正在检测 Codex…</small>
             <small id="workbuddyEnvText" class="env-subline">正在检测 WorkBuddy…</small>
+            <small id="vpnCoreEnvText" class="env-subline">正在检测蓝海 VPN 核心…</small>
           </span>
           <i id="codexEnvDot" class="env-dot checking" aria-hidden="true"></i>
         </button>
@@ -117,7 +132,7 @@
           <div class="codex-publish-panel">
             <div class="codex-publish-copy">
               <span class="codex-publish-logo" aria-hidden="true">
-                <img src="/static/codex-logo.png?v=0.17.15" alt="">
+                <img src="/static/codex-logo.png?v=0.18.13" alt="">
               </span>
               <div>
                 <strong>Codex 配置发布</strong>
@@ -128,7 +143,7 @@
             <div class="codex-publish-actions">
               <button id="restoreBtn" class="codex-restore-btn" type="button">恢复 ChatGPT 配置</button>
               <button id="applyBtn" class="codex-apply-btn" type="button">
-                <img src="/static/codex-logo.png?v=0.17.15" alt="" aria-hidden="true">
+                <img src="/static/codex-logo.png?v=0.18.13" alt="" aria-hidden="true">
                 保存并应用桥配置至 Codex
               </button>
             </div>
@@ -205,6 +220,190 @@
             <div>
               <strong>现有模型尚未验证</strong>
               <p>从旧配置导入的模型会在下一次启动 Span Relay 时统一进行强制测试。</p>
+            </div>
+          </div>
+        </section>
+
+        <section id="vpnPage" class="page-section vpn-shell" hidden>
+          <div class="vpn-dark-surface">
+            <div id="vpnLoadingScreen" class="vpn-auth-screen">
+              <div class="vpn-auth-brand">
+                <span class="vpn-brand-mark" aria-hidden="true">
+                  <svg viewBox="0 0 48 48">
+                    <path d="M9 27c4-1 7-4 9-8 4 5 9 8 16 9-2 6-8 10-15 10-5 0-9-2-12-6 5 1 8 0 10-3-3 1-6 0-8-2Z"></path>
+                    <path d="M29 12c2 3 5 5 9 4-1 4-3 6-7 7"></path>
+                  </svg>
+                </span>
+                <h1>蓝海加速</h1>
+                <p>打开世界的门</p>
+              </div>
+              <p class="vpn-auth-loading">正在连接内置 VPN 核心…</p>
+            </div>
+
+            <div id="vpnUnavailableScreen" class="vpn-auth-screen" hidden>
+              <div class="vpn-auth-brand">
+                <span class="vpn-brand-mark muted" aria-hidden="true">!</span>
+                <h1>VPN 暂不可用</h1>
+                <p id="vpnUnavailableMessage">正在检查内置核心。</p>
+              </div>
+              <button id="vpnUnavailableRetryBtn" class="vpn-login-submit" type="button">重新检查</button>
+            </div>
+
+            <div id="vpnLoginScreen" class="vpn-auth-screen" hidden>
+              <div class="vpn-auth-brand">
+                <span class="vpn-brand-mark" aria-hidden="true">
+                  <svg viewBox="0 0 48 48">
+                    <path d="M9 27c4-1 7-4 9-8 4 5 9 8 16 9-2 6-8 10-15 10-5 0-9-2-12-6 5 1 8 0 10-3-3 1-6 0-8-2Z"></path>
+                    <path d="M29 12c2 3 5 5 9 4-1 4-3 6-7 7"></path>
+                  </svg>
+                </span>
+                <h1>蓝海加速</h1>
+                <p>打开世界的门</p>
+              </div>
+              <form id="vpnLoginForm" class="vpn-auth-card" autocomplete="off">
+                <div class="vpn-auth-card-head">
+                  <h2>登录蓝海加速账号</h2>
+                  <p>这里登录的是蓝海加速账号，不是 Span Relay 账号。</p>
+                </div>
+                <label class="vpn-dark-field">
+                  <span class="sr-only">蓝海加速账号邮箱</span>
+                  <input id="vpnEmailInput" type="email" inputmode="email" autocomplete="off" spellcheck="false" placeholder="蓝海加速账号邮箱">
+                </label>
+                <label class="vpn-dark-field with-action">
+                  <span class="sr-only">蓝海加速账号密码</span>
+                  <input id="vpnPasswordInput" type="password" autocomplete="off" placeholder="密码">
+                  <button id="vpnPasswordToggle" type="button" aria-label="显示密码" title="显示密码">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M2.8 12s3.3-6 9.2-6 9.2 6 9.2 6-3.3 6-9.2 6-9.2-6-9.2-6Z"></path>
+                      <circle cx="12" cy="12" r="2.5"></circle>
+                    </svg>
+                  </button>
+                </label>
+                <div class="vpn-login-options">
+                  <label class="vpn-remember">
+                    <input id="vpnRememberAccount" type="checkbox">
+                    <span aria-hidden="true">✓</span>
+                    记住账号
+                  </label>
+                </div>
+                <div id="vpnLoginFeedback" class="vpn-login-feedback" hidden></div>
+                <button id="vpnLoginBtn" class="vpn-login-submit" type="submit">登录蓝海加速账号</button>
+              </form>
+              <p class="vpn-register-entry">
+                还没有蓝海加速账号？
+                <button id="vpnRegisterBtn" type="button">注册蓝海加速账号</button>
+              </p>
+              <p class="vpn-account-disclaimer">登录和注册使用的都是蓝海加速账号；Span Relay 不保存密码。</p>
+            </div>
+
+            <div id="vpnDashboard" class="vpn-dashboard" hidden>
+              <header class="vpn-dashboard-head">
+                <div>
+                  <h1>连接</h1>
+                  <p>蓝海加速账号 · <span id="vpnAccountEmail">—</span></p>
+                </div>
+                <div class="vpn-head-actions">
+                  <button id="vpnSettingsBtn" class="vpn-head-logout" type="button">VPN 设置</button>
+                  <button id="vpnLogoutBtn" class="vpn-head-logout" type="button">退出登录</button>
+                </div>
+              </header>
+
+              <section class="vpn-connect-card">
+                <div class="vpn-connect-overview">
+                  <button id="vpnPowerBtn" class="vpn-power-btn" type="button" aria-label="连接蓝海加速 VPN">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M12 3v9"></path>
+                      <path d="M7.2 6.5a7.4 7.4 0 1 0 9.6 0"></path>
+                    </svg>
+                  </button>
+                  <div class="vpn-connect-state">
+                    <span class="vpn-state-caption"><i id="vpnStateDot"></i><span id="vpnStateCaption">准备就绪</span></span>
+                    <h2 id="vpnStateTitle">未连接</h2>
+                    <p id="vpnConnectionNode">请选择节点</p>
+                  </div>
+                  <div class="vpn-plan-panel">
+                    <div class="vpn-plan-title">
+                      <strong id="vpnPlanName">蓝海加速套餐</strong>
+                      <span id="vpnPlanExpiry">到期时间 —</span>
+                    </div>
+                    <div class="vpn-plan-meta">
+                      <span id="vpnPlanReset">—</span>
+                      <span id="vpnPlanAccountType">蓝海加速账号</span>
+                    </div>
+                    <div class="vpn-traffic-row">
+                      <span id="vpnTrafficUsed">已用 0 B</span>
+                      <span id="vpnTrafficTotal">共 0 B</span>
+                    </div>
+                    <div class="vpn-traffic-track" aria-hidden="true"><span id="vpnTrafficBar"></span></div>
+                  </div>
+                </div>
+                <div class="vpn-connect-toolbar">
+                  <div class="vpn-rate-group">
+                    <div><span>↓</span><strong id="vpnDownloadRate">0 KB/s</strong><small>下载</small></div>
+                    <div><span>↑</span><strong id="vpnUploadRate">0 KB/s</strong><small>上传</small></div>
+                  </div>
+                  <div class="vpn-toolbar-spacer"></div>
+                  <div class="vpn-mode-switch" role="group" aria-label="蓝海加速路由模式">
+                    <button type="button" data-vpn-mode="rule">规则</button>
+                    <button type="button" data-vpn-mode="global">全局</button>
+                  </div>
+                </div>
+              </section>
+
+              <section class="vpn-nodes-section">
+                <div class="vpn-nodes-head">
+                  <div>
+                    <h2>节点 <span id="vpnNodeCount">0</span></h2>
+                    <button id="vpnNodesRefreshBtn" type="button">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6v5h-5M4 18v-5h5"></path><path d="M18.2 9A7 7 0 0 0 6.1 6.8L4 9M5.8 15A7 7 0 0 0 17.9 17.2L20 15"></path></svg>
+                      更新节点
+                    </button>
+                  </div>
+                  <button id="vpnLatencyBtn" class="vpn-latency-btn" type="button">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle><path d="m12 12 4-4"></path><path d="M12 4v2M4 12h2M18 12h2"></path></svg>
+                    延迟测试
+                  </button>
+                </div>
+                <div id="vpnNodeGrid" class="vpn-node-grid"></div>
+                <div id="vpnNodesEmpty" class="vpn-nodes-empty" hidden>暂无可用节点，请先更新节点。</div>
+              </section>
+            </div>
+          </div>
+        </section>
+
+        <section id="vpnActivityPage" class="page-section vpn-activity-page" hidden>
+          <div class="vpn-dark-surface vpn-activity-surface">
+            <div class="vpn-activity-wrap">
+              <header class="vpn-activity-head">
+                <div>
+                  <h1>连接活动</h1>
+                  <p>查看当前经过蓝海加速核心的网络连接。</p>
+                </div>
+                <button id="vpnActivityRefreshBtn" class="vpn-icon-btn" type="button" aria-label="刷新连接活动" title="刷新连接活动">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M20 6v5h-5M4 18v-5h5"></path>
+                    <path d="M18.2 9A7 7 0 0 0 6.1 6.8L4 9M5.8 15A7 7 0 0 0 17.9 17.2L20 15"></path>
+                  </svg>
+                </button>
+              </header>
+              <div class="vpn-activity-toolbar">
+                <label class="vpn-activity-search">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="10.5" cy="10.5" r="6"></circle>
+                    <path d="m15 15 4.2 4.2"></path>
+                  </svg>
+                  <input id="vpnActivitySearch" type="search" autocomplete="off" placeholder="搜索域名、IP、应用或节点">
+                </label>
+                <span class="vpn-activity-count">连接中 <strong id="vpnActivityCount">0</strong></span>
+                <button id="vpnActivityCloseAllBtn" class="vpn-activity-close-all" type="button">关闭全部连接</button>
+              </div>
+              <div id="vpnActivityMessage" class="vpn-activity-message" hidden></div>
+              <div id="vpnActivityList" class="vpn-activity-list"></div>
+              <div id="vpnActivityEmpty" class="vpn-activity-empty" hidden>
+                <strong>暂无连接活动</strong>
+                <span>启用蓝海加速 VPN 并访问网络后，连接会显示在这里。</span>
+              </div>
+              <p class="vpn-activity-foot">关闭后 VPN 代理保持开启，应用可能自动重新建立连接。</p>
             </div>
           </div>
         </section>
@@ -370,7 +569,7 @@
           <section class="settings-card sponsor-card">
             <div class="sponsor-card-body">
               <div class="sponsor-code-frame">
-                <img id="sponsorCodeImage" src="/static/sponsor-code.jpg?v=0.17.15" alt="Yani 的微信赞赏码" width="320" height="320">
+                <img id="sponsorCodeImage" src="/static/sponsor-code.jpg?v=0.18.13" alt="Yani 的微信赞赏码" width="320" height="320">
               </div>
               <div class="sponsor-copy">
                 <span class="sponsor-eyebrow">微信赞赏</span>
@@ -499,7 +698,7 @@
                 <div class="settings-card-head">
                   <div>
                     <h2>系统设置</h2>
-                    <p>管理界面语言、开机自启动与系统版本。</p>
+                    <p>管理界面语言、外观、开机自启动与系统版本。</p>
                   </div>
                 </div>
                 <div class="setting-row">
@@ -518,6 +717,18 @@
                   </label>
                 </div>
                 <div id="languageSaveHint" class="settings-save-hint">当前语言：简体中文</div>
+                <div class="setting-row appearance-row">
+                  <div>
+                    <strong>外观</strong>
+                    <small>选择浅色、深色，或跟随 macOS 系统外观。</small>
+                  </div>
+                  <div id="appearanceControl" class="appearance-segmented" role="group" aria-label="界面外观">
+                    <button type="button" data-appearance="light">浅色</button>
+                    <button type="button" data-appearance="dark">深色</button>
+                    <button type="button" data-appearance="system">跟随系统</button>
+                  </div>
+                </div>
+                <div id="appearanceSaveHint" class="settings-save-hint">当前外观：跟随系统</div>
                 <div class="setting-row auto-start-row">
                   <div>
                     <strong>开机自启动</strong>
@@ -837,8 +1048,98 @@
     </section>
   </div>
 
+  <div id="vpnSettingsModal" class="modal-layer modal-layer-top" hidden>
+    <div class="modal-backdrop" data-close="vpn-settings"></div>
+    <section class="modal-dialog vpn-settings-dialog" role="dialog" aria-modal="true" aria-labelledby="vpnSettingsTitle">
+      <header class="modal-header">
+        <div>
+          <h2 id="vpnSettingsTitle">VPN 设置</h2>
+          <p>管理蓝海加速的连接方式、局域网共享和高级代理规则。</p>
+        </div>
+        <button class="modal-close" type="button" data-close="vpn-settings" aria-label="关闭">×</button>
+      </header>
+      <div class="modal-body vpn-settings-body">
+        <section class="vpn-settings-section">
+          <h3>连接与启动</h3>
+          <div class="vpn-settings-row">
+            <div>
+              <strong>自动连接</strong>
+              <small>打开 Span Relay 后，使用上次选择的节点自动连接。</small>
+            </div>
+            <label class="switch">
+              <input id="vpnSettingAutoConnect" type="checkbox" aria-label="自动连接">
+              <span class="switch-track"></span>
+            </label>
+          </div>
+          <div class="vpn-settings-row">
+            <div>
+              <strong>始终保持连接</strong>
+              <small>退出应用、重启电脑或网络切换后自动恢复连接，直到主动断开。</small>
+            </div>
+            <label class="switch">
+              <input id="vpnSettingKeepConnected" type="checkbox" aria-label="始终保持连接">
+              <span class="switch-track"></span>
+            </label>
+          </div>
+        </section>
+
+        <section class="vpn-settings-section">
+          <h3>局域网</h3>
+          <div class="vpn-settings-row">
+            <div>
+              <strong>局域网共享</strong>
+              <small>允许同一局域网中的设备通过当前 Mac 的 HTTP / SOCKS5 端口上网。</small>
+            </div>
+            <label class="switch">
+              <input id="vpnSettingLanShare" type="checkbox" aria-label="局域网共享">
+              <span class="switch-track"></span>
+            </label>
+          </div>
+          <label class="vpn-settings-field vpn-lan-port-field">
+            <span>局域网共享端口</span>
+            <input id="vpnSettingLanPort" type="number" min="1024" max="65535" step="1" value="7890">
+          </label>
+        </section>
+
+        <section class="vpn-settings-section">
+          <h3>路由规则</h3>
+          <label class="vpn-settings-field">
+            <span>自定义路由规则 JSON</span>
+            <textarea id="vpnSettingRules" rows="7" spellcheck="false" placeholder="[]"></textarea>
+            <small>填写核心支持的路由规则数组；留空或 [] 表示不使用自定义规则。</small>
+          </label>
+        </section>
+
+        <section class="vpn-settings-section">
+          <div class="vpn-settings-section-head">
+            <div>
+              <h3>链式代理</h3>
+              <p>让指定节点继续经过前置代理或另一个节点出口。</p>
+            </div>
+            <label class="switch">
+              <input id="vpnSettingChainEnabled" type="checkbox" aria-label="启用链式代理">
+              <span class="switch-track"></span>
+            </label>
+          </div>
+          <label class="vpn-settings-field">
+            <span>链式代理配置 JSON</span>
+            <textarea id="vpnSettingChains" rows="6" spellcheck="false" placeholder="[]"></textarea>
+            <small>填写核心支持的链式代理数组；格式错误时不会覆盖当前配置。</small>
+          </label>
+        </section>
+        <div id="vpnSettingsError" class="vpn-settings-error" hidden></div>
+      </div>
+      <footer class="modal-footer">
+        <span class="footer-hint">设置由内置蓝海加速核心保存，自动连接保存在当前本机。</span>
+        <span class="footer-spacer"></span>
+        <button class="btn btn-secondary" type="button" data-close="vpn-settings">取消</button>
+        <button id="vpnSaveSettingsBtn" class="btn btn-primary" type="button">保存 VPN 设置</button>
+      </footer>
+    </section>
+  </div>
+
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-  <script src="/static/i18n.js?v=0.17.15"></script>
-  <script src="/static/app.js?v=0.17.15"></script>
+  <script src="/static/i18n.js?v=0.18.13"></script>
+  <script src="/static/app.js?v=0.18.13"></script>
 </body>
 </html>

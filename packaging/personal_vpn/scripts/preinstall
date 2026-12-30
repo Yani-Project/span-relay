@@ -1,0 +1,8 @@
+#!/bin/sh
+
+LABEL="com.spanrelay.vpn.helper"
+LEGACY_LABEL="com.sivro.mac.sf023af80.core"
+
+launchctl bootout "system/$LABEL" >/dev/null 2>&1 || true
+launchctl bootout "system/$LEGACY_LABEL" >/dev/null 2>&1 || true
+exit 0

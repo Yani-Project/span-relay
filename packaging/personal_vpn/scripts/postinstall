@@ -1,0 +1,65 @@
+#!/bin/sh
+
+LABEL="com.spanrelay.vpn.helper"
+PLIST="/Library/LaunchDaemons/$LABEL.plist"
+HELPER_DIR="/Library/Application Support/Span Relay/VPN"
+CORE="$HELPER_DIR/LanHaiJiaSu-core"
+SOCKET="/var/run/com.sivro.mac.sf023af80.sock"
+LEGACY_LABEL="com.sivro.mac.sf023af80.core"
+LEGACY_PLIST="/Library/LaunchDaemons/$LEGACY_LABEL.plist"
+
+log() {
+    echo "span-relay-vpn: $*"
+}
+
+# A standalone vendor daemon uses the same fixed control socket. Stop and
+# disable it so the bundled core can own the socket without fighting at boot.
+if launchctl print "system/$LEGACY_LABEL" >/dev/null 2>&1; then
+    log "stopping legacy vendor service"
+    launchctl bootout "system/$LEGACY_LABEL" >/dev/null 2>&1 ||
+        launchctl unload "$LEGACY_PLIST" >/dev/null 2>&1 || true
+fi
+launchctl disable "system/$LEGACY_LABEL" >/dev/null 2>&1 || true
+
+chown -R root:wheel "$HELPER_DIR"
+chmod 755 "$HELPER_DIR" "$CORE"
+chmod 644 "$HELPER_DIR/VERSION" "$PLIST"
+
+if ! codesign --verify --strict "$CORE" >/dev/null 2>&1; then
+    log "bundled core signature verification failed"
+    exit 1
+fi
+if [ "$(cat "$HELPER_DIR/VERSION" 2>/dev/null)" != "1.6.5" ]; then
+    log "unexpected bundled core version"
+    exit 1
+fi
+
+launchctl enable "system/$LABEL" >/dev/null 2>&1 || true
+if ! launchctl bootstrap system "$PLIST" >/dev/null 2>&1; then
+    launchctl load -w "$PLIST" >/dev/null 2>&1 || true
+fi
+
+i=0
+while [ ! -S "$SOCKET" ] && [ "$i" -lt 60 ]; do
+    sleep 0.5
+    i=$((i + 1))
+done
+if [ ! -S "$SOCKET" ]; then
+    log "bundled core did not create its control socket"
+    exit 1
+fi
+log "bundled core started"
+
+# Replace any already-running Span Relay so the native registration bridge and
+# current frontend assets match the version that was just installed.
+pkill -f '^/Applications/Span Relay\.app/Contents/MacOS/Span Relay$' \
+    >/dev/null 2>&1 || true
+sleep 0.5
+console_user="$(stat -f %Su /dev/console)"
+if [ -n "$console_user" ] && [ "$console_user" != "root" ] &&
+    [ "$console_user" != "loginwindow" ]; then
+    console_uid="$(id -u "$console_user")"
+    launchctl asuser "$console_uid" /usr/bin/open "/Applications/Span Relay.app" \
+        >/dev/null 2>&1 || true
+fi
+exit 0

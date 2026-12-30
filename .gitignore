@@ -5,6 +5,7 @@ build/
 dist/
 *.dmg
 *.zip
+*.pkg
 *.app/
 *.sqlite3
 span-relay-config-*.json

@@ -79,10 +79,9 @@ python3 -m span_relay \
 
 ### macOS 桌面应用
 
-macOS 桌面版内置 Python、WebKit 原生窗口和管理台静态资源，日常使用不要求本机安装 Python、PyInstaller 或打开终端。源码仓库不提交二进制安装包；维护者本地打包后会在 `dist/` 生成当前版本的 Apple Silicon 安装包：
+macOS 桌面版内置 Python、WebKit 原生窗口和管理台静态资源，日常使用不要求本机安装 Python、PyInstaller 或打开终端。源码仓库不提交二进制安装包；维护者本地打包后会在 `dist/` 生成当前版本的 Apple Silicon 个人内置安装包：
 
-- `Span Relay-0.17.15-macOS-arm64.dmg`：推荐使用。打开后将 `Span Relay.app` 拖入“应用程序”。
-- `Span Relay-0.17.15-macOS-arm64.zip`：解压后得到 `Span Relay.app`。
+- `Span Relay-0.18.13-personal-macOS-arm64.pkg`：推荐的个人内置版。安装一次即可得到 `Span Relay.app` 和内置 VPN 辅助核心，不需要另外安装蓝海 App。
 
 安装后请只从 `/Applications/Span Relay.app` 启动。`dist/` 不保留解包后的 `.app` 副本，避免 macOS 将工作区构建产物和已安装应用同时收录，导致启动台/Spotlight 出现多个 Span Relay 图标。
 
@@ -95,6 +94,7 @@ macOS 桌面版内置 Python、WebKit 原生窗口和管理台静态资源，日
 - 应用和命令行版共用 `~/.codex` 与 `~/.config/codex-model-manager` 数据，模型、密钥、额度和用量记录保持一致。
 - **首次打开可能要放行一次**：当前应用使用本机临时签名（`adhoc`），没有 Apple Developer ID 签名和公证。其他电脑从网络下载后可能被 Gatekeeper 拦截，可在“系统设置 → 隐私与安全性”里点击“仍要打开”；较旧的 macOS 也可以右键应用选择“打开”。这与缺少运行环境无关，是系统对未公证应用的安全提示。应用已经内置运行所需环境，不需要另外安装 Python、Node 或开发工具。
 - 当前构建为 Apple Silicon `arm64`，最低支持 macOS 11；Intel Mac 和 Windows 无法直接运行该安装包。
+- 个人内置 PKG 需要管理员授权，因为 TUN 路由和内置 VPN 核心必须由受保护的系统后台服务启动。
 
 ## 确认 Span Relay 是否正常
 
@@ -112,7 +112,7 @@ python3 -m span_relay --health-check
   "healthy": true,
   "status_code": 200,
   "latency_ms": 2,
-  "version": "0.17.15",
+  "version": "0.18.13",
   "message": "Span Relay 本机转发服务正常"
 }
 ```
@@ -228,6 +228,26 @@ Span Relay 收到 `/v1/responses` 请求后，会用请求中的 Codex 模型标
 上游域名同时解析出 IPv4 和 IPv6 时，Span Relay 会优先连接 IPv4；单个地址 3 秒内未建立连接就释放并尝试下一个地址。这样可以避免本机 IPv6 路由不可达时，请求在 TCP 建连阶段一直卡住并让 Codex 长时间显示“思考中”。
 
 WorkBuddy 是例外：它使用本机 WorkBuddy 桌面客户端的当前登录态，通过内置本地桥接器调用 WorkBuddy 的 Chat Completions 接口，再转换为 Responses API。启动时 Span Relay 会自动读取 WorkBuddy 模型目录并同步到服务商和模型列表；该服务商和模型参数为只读，不能手动新增、编辑或移除，但模型可以单独开启或关闭，关闭状态会在后续同步时保留。若 Codex 仍缓存了 WorkBuddy 模型但本机环境不满足（未安装或未登录），Span Relay 会在转发前返回 503 和明确的 WorkBuddy 环境错误，不会继续请求上游。官方 WorkBuddy 客户端升级后，桥接协议可能需要同步调整。
+
+## VPN 网关（个人内置版）
+
+“模型”分组中的“VPN 网关”用于在 Span Relay 内登录账号并使用蓝海 VPN 能力。个人内置 PKG 已包含固定为 `1.6.5` 的兼容核心，不需要单独安装或打开蓝海 App；源码仓库和普通开发构建不包含该二进制。
+
+- 安装个人内置 PKG 时，会把兼容核心放入 `/Library/Application Support/Span Relay/VPN`，并安装 `com.spanrelay.vpn.helper` 管理员后台服务。
+- 未登录时显示独立的蓝海加速登录页，明确标注“登录的是蓝海加速账号，不是 Span Relay 账号”；注册入口使用原生子窗口打开蓝海加速官网注册页。
+- 注册邀请码在个人包构建时写入受保护的辅助配置，由应用内部带入注册页并隐藏对应输入框，不在页面文案、按钮或地址栏中显示。
+- 登录后显示连接仪表盘、套餐流量、到期时间、实时速率、节点列表、节点协议与延迟、规则/全局模式、节点切换和连接断开。
+- “网关 → 连接活动”实时显示当前域名、应用、协议、持续时间、直连或节点出口及上下行速率，支持搜索、关闭单个连接和关闭全部连接。
+- macOS 菜单栏在 VPN 启用后切换为鲸鱼图标，并显示“启用 VPN”和实时上下行速率；点击后可断开、重新启用或直接切换节点。
+- 管理台设置支持浅色、深色和跟随系统三种外观；VPN 与连接活动页面采用与现有管理台一致的平面分区和主题色。
+- 环境检测会读取内置蓝海 VPN 核心版本，并显示核心是否已安装、兼容及运行。
+- 登录信息只通过本机 Unix 套接字发送给内置核心。Span Relay 不保存密码、不记录登录请求体，账号会话、节点凭据和订阅状态均由内置核心保管。
+- macOS 版使用 TUN 连接，开启后由内置核心接管整机出口，Span Relay 的上游请求也会随之走该出口；断开连接会停止这项接管。
+- 不包含注册、充值、套餐购买或订阅重置，这些操作仍需使用蓝海官方客户端或网站。
+- 若机器上还存在旧版独立蓝海后台服务，个人内置 PKG 会停用并禁用旧服务，避免两个核心争抢同一个本机控制套接字；不会删除旧的独立 App。
+- 该适配依赖未公开的本机接口。内核升级后可能失效，需要重新验证并重建个人内置 PKG；公开分发包含第三方核心的安装包前，应取得相应授权。
+
+当前管理台、接口和兼容逻辑只在 macOS 上使用；内置核心未运行或账号未登录时，页面会显示对应状态，不会影响其他模型上游。
 
 ## 页面
 

@@ -9,7 +9,13 @@ from typing import Any, Dict
 
 
 SUPPORTED_LANGUAGES = ("zh-CN", "zh-TW", "en", "ja")
-DEFAULT_SETTINGS = {"language": "zh-CN", "auto_start": False}
+SUPPORTED_APPEARANCES = ("light", "dark", "system")
+DEFAULT_SETTINGS = {
+    "language": "zh-CN",
+    "auto_start": False,
+    "appearance": "system",
+    "vpn_auto_connect": False,
+}
 
 
 class SettingsStore:
@@ -30,6 +36,18 @@ class SettingsStore:
                 )
                 if isinstance(auto_start, bool):
                     settings["auto_start"] = auto_start
+                appearance = (
+                    raw.get("appearance") if isinstance(raw, dict) else None
+                )
+                if appearance in SUPPORTED_APPEARANCES:
+                    settings["appearance"] = appearance
+                vpn_auto_connect = (
+                    raw.get("vpn_auto_connect")
+                    if isinstance(raw, dict)
+                    else None
+                )
+                if isinstance(vpn_auto_connect, bool):
+                    settings["vpn_auto_connect"] = vpn_auto_connect
             except (OSError, ValueError, TypeError):
                 pass
         return settings
@@ -44,7 +62,23 @@ class SettingsStore:
         auto_start = raw.get("auto_start", current.get("auto_start", False))
         if not isinstance(auto_start, bool):
             raise ValueError("开机自启动设置格式无效")
-        settings = {"language": language, "auto_start": auto_start}
+        appearance = raw.get(
+            "appearance", current.get("appearance", "system")
+        )
+        if appearance not in SUPPORTED_APPEARANCES:
+            raise ValueError("不支持的外观设置")
+        vpn_auto_connect = raw.get(
+            "vpn_auto_connect",
+            current.get("vpn_auto_connect", False),
+        )
+        if not isinstance(vpn_auto_connect, bool):
+            raise ValueError("自动连接设置格式无效")
+        settings = {
+            "language": language,
+            "auto_start": auto_start,
+            "appearance": appearance,
+            "vpn_auto_connect": vpn_auto_connect,
+        }
         with self._lock:
             self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
             fd, temporary = tempfile.mkstemp(

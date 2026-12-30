@@ -26,6 +26,7 @@ from .health import check_relay_health
 from .relay import RelayServer, create_relay_server
 from .settings import SettingsStore
 from .usage import MAX_RECENT_PAGE_SIZE, UsageStore, attach_quota_status
+from .vpn_gateway import LanHaiGateway, VPNGatewayError
 from .workbuddy import stop_workbuddy_bridge
 
 
@@ -128,12 +129,14 @@ class ManagerHTTPServer(ThreadingHTTPServer):
         manager: ModelManager,
         usage_store: Optional[UsageStore] = None,
         settings_store: Optional[SettingsStore] = None,
+        vpn_gateway: Optional[LanHaiGateway] = None,
     ) -> None:
         self.manager = manager
         self.usage_store = usage_store or UsageStore(
             manager.data_dir / "usage.sqlite3"
         )
         self.settings_store = settings_store or SettingsStore(manager.data_dir)
+        self.vpn_gateway = vpn_gateway or LanHaiGateway()
         self.manager_lock = manager.state_lock
         self.csrf_token = secrets.token_urlsafe(32)
         super().__init__(address, handler)
@@ -379,6 +382,57 @@ class ManagerHandler(BaseHTTPRequestHandler):
                 {"ok": True, "environment": environment},
             )
             return
+        if path == "/api/vpn/status":
+            try:
+                gateway = self.server.vpn_gateway.snapshot()
+            except VPNGatewayError as error:
+                self._error(HTTPStatus(error.status), str(error))
+                return
+            except Exception:
+                self._error(
+                    HTTPStatus.INTERNAL_SERVER_ERROR,
+                    "读取蓝海加速状态时发生内部错误",
+                )
+                return
+            self._send_json(
+                HTTPStatus.OK,
+                {"ok": True, "gateway": gateway},
+            )
+            return
+        if path == "/api/vpn/connections":
+            try:
+                connections = self.server.vpn_gateway.connections()
+            except VPNGatewayError as error:
+                self._error(HTTPStatus(error.status), str(error))
+                return
+            except Exception:
+                self._error(
+                    HTTPStatus.INTERNAL_SERVER_ERROR,
+                    "读取蓝海加速连接活动时发生内部错误",
+                )
+                return
+            self._send_json(
+                HTTPStatus.OK,
+                {"ok": True, "connections": connections},
+            )
+            return
+        if path == "/api/vpn/settings":
+            try:
+                vpn_settings = self.server.vpn_gateway.settings()
+            except VPNGatewayError as error:
+                self._error(HTTPStatus(error.status), str(error))
+                return
+            except Exception:
+                self._error(
+                    HTTPStatus.INTERNAL_SERVER_ERROR,
+                    "读取 VPN 设置时发生内部错误",
+                )
+                return
+            self._send_json(
+                HTTPStatus.OK,
+                {"ok": True, "vpn_settings": vpn_settings},
+            )
+            return
         if path == "/api/usage":
             try:
                 query = parse_qs(urlsplit(self.path).query)
@@ -574,6 +628,16 @@ class ManagerHandler(BaseHTTPRequestHandler):
             "/api/usage/clear",
             "/api/config/import",
             "/api/desktop/export",
+            "/api/vpn/login",
+            "/api/vpn/nodes/refresh",
+            "/api/vpn/latency",
+            "/api/vpn/connect",
+            "/api/vpn/disconnect",
+            "/api/vpn/logout",
+            "/api/vpn/connections/close",
+            "/api/vpn/connections/close-all",
+            "/api/vpn/open-registration",
+            "/api/vpn/settings",
         ):
             self._error(HTTPStatus.NOT_FOUND, "接口不存在")
             return
@@ -627,6 +691,178 @@ class ManagerHandler(BaseHTTPRequestHandler):
                     )
                     return
                 self._error(HTTPStatus.INTERNAL_SERVER_ERROR, "无法保存导出文件")
+                return
+            if path == "/api/vpn/login":
+                try:
+                    gateway = self.server.vpn_gateway.login(
+                        body.get("email"), body.get("password")
+                    )
+                except VPNGatewayError as error:
+                    self._error(HTTPStatus(error.status), str(error))
+                    return
+                except Exception:
+                    self._error(
+                        HTTPStatus.INTERNAL_SERVER_ERROR,
+                        "登录蓝海加速时发生内部错误",
+                    )
+                    return
+                self._send_json(
+                    HTTPStatus.OK,
+                    {"ok": True, "gateway": gateway},
+                )
+                return
+            if path == "/api/vpn/nodes/refresh":
+                try:
+                    gateway = self.server.vpn_gateway.refresh_nodes()
+                except VPNGatewayError as error:
+                    self._error(HTTPStatus(error.status), str(error))
+                    return
+                except Exception:
+                    self._error(
+                        HTTPStatus.INTERNAL_SERVER_ERROR,
+                        "更新蓝海加速节点时发生内部错误",
+                    )
+                    return
+                self._send_json(
+                    HTTPStatus.OK,
+                    {"ok": True, "gateway": gateway},
+                )
+                return
+            if path == "/api/vpn/connect":
+                try:
+                    gateway = self.server.vpn_gateway.connect(
+                        body.get("node"),
+                        body.get("mode", "rule"),
+                        body.get("tun", True),
+                    )
+                except VPNGatewayError as error:
+                    self._error(HTTPStatus(error.status), str(error))
+                    return
+                except Exception:
+                    self._error(
+                        HTTPStatus.INTERNAL_SERVER_ERROR,
+                        "连接蓝海加速时发生内部错误",
+                    )
+                    return
+                self._send_json(
+                    HTTPStatus.OK,
+                    {"ok": True, "gateway": gateway},
+                )
+                return
+            if path == "/api/vpn/disconnect":
+                try:
+                    gateway = self.server.vpn_gateway.disconnect()
+                except VPNGatewayError as error:
+                    self._error(HTTPStatus(error.status), str(error))
+                    return
+                except Exception:
+                    self._error(
+                        HTTPStatus.INTERNAL_SERVER_ERROR,
+                        "断开蓝海加速时发生内部错误",
+                    )
+                    return
+                self._send_json(
+                    HTTPStatus.OK,
+                    {"ok": True, "gateway": gateway},
+                )
+                return
+            if path in ("/api/vpn/latency", "/api/vpn/logout"):
+                try:
+                    if path == "/api/vpn/latency":
+                        gateway = self.server.vpn_gateway.test_latency()
+                    else:
+                        gateway = self.server.vpn_gateway.logout()
+                except VPNGatewayError as error:
+                    self._error(HTTPStatus(error.status), str(error))
+                    return
+                except Exception:
+                    self._error(
+                        HTTPStatus.INTERNAL_SERVER_ERROR,
+                        "执行蓝海加速操作时发生内部错误",
+                    )
+                    return
+                self._send_json(
+                    HTTPStatus.OK,
+                    {"ok": True, "gateway": gateway},
+                )
+                return
+            if path in (
+                "/api/vpn/connections/close",
+                "/api/vpn/connections/close-all",
+            ):
+                try:
+                    if path == "/api/vpn/connections/close":
+                        connections = (
+                            self.server.vpn_gateway.close_connection(
+                                body.get("id")
+                            )
+                        )
+                    else:
+                        connections = (
+                            self.server.vpn_gateway.close_all_connections()
+                        )
+                except VPNGatewayError as error:
+                    self._error(HTTPStatus(error.status), str(error))
+                    return
+                except Exception:
+                    self._error(
+                        HTTPStatus.INTERNAL_SERVER_ERROR,
+                        "关闭蓝海加速连接时发生内部错误",
+                    )
+                    return
+                self._send_json(
+                    HTTPStatus.OK,
+                    {"ok": True, "connections": connections},
+                )
+                return
+            if path == "/api/vpn/open-registration":
+                exporter = getattr(self.server, "native_exporter", None)
+                opener = getattr(
+                    exporter, "open_vpn_registration", None
+                )
+                if not callable(opener):
+                    self._error(
+                        HTTPStatus.NOT_IMPLEMENTED,
+                        "请在 Span Relay 桌面应用内打开此页面",
+                    )
+                    return
+                try:
+                    result = opener()
+                except Exception:
+                    self._error(
+                        HTTPStatus.INTERNAL_SERVER_ERROR,
+                        "无法打开蓝海加速账号注册页面",
+                    )
+                    return
+                self._send_json(
+                    HTTPStatus.OK,
+                    {
+                        "ok": True,
+                        "opened": bool(
+                            isinstance(result, dict)
+                            and result.get("opened")
+                        ),
+                    },
+                )
+                return
+            if path == "/api/vpn/settings":
+                try:
+                    vpn_settings = self.server.vpn_gateway.save_settings(
+                        body.get("settings")
+                    )
+                except VPNGatewayError as error:
+                    self._error(HTTPStatus(error.status), str(error))
+                    return
+                except Exception:
+                    self._error(
+                        HTTPStatus.INTERNAL_SERVER_ERROR,
+                        "保存 VPN 设置时发生内部错误",
+                    )
+                    return
+                self._send_json(
+                    HTTPStatus.OK,
+                    {"ok": True, "vpn_settings": vpn_settings},
+                )
                 return
             if path == "/api/test-model":
                 result = self.server.manager.test_model(
@@ -720,6 +956,7 @@ def create_server(
     port: int = 8765,
     usage_store: Optional[UsageStore] = None,
     settings_store: Optional[SettingsStore] = None,
+    vpn_gateway: Optional[LanHaiGateway] = None,
 ) -> ManagerHTTPServer:
     return ManagerHTTPServer(
         (host, port),
@@ -727,6 +964,7 @@ def create_server(
         manager,
         usage_store,
         settings_store,
+        vpn_gateway,
     )
 
 

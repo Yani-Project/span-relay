@@ -10,12 +10,34 @@ from unittest.mock import patch
 from codex_model_manager.environment import (
     _workbuddy_logged_in,
     detect_codex_environment,
+    detect_vpn_environment,
     detect_workbuddy_environment,
     restart_codex_desktop,
 )
 
 
 class CodexEnvironmentTests(unittest.TestCase):
+    def test_detects_bundled_vpn_core_version(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            helper = root / "helper"
+            helper.mkdir()
+            (helper / "LanHaiJiaSu-core").write_bytes(b"core")
+            (helper / "VERSION").write_text("1.6.5\n", encoding="utf-8")
+            with patch.dict(
+                os.environ,
+                {
+                    "SPAN_RELAY_VPN_HELPER_DIR": str(helper),
+                    "SPAN_RELAY_LANHAI_SOCKET": str(root / "missing.sock"),
+                },
+            ):
+                result = detect_vpn_environment()
+        self.assertTrue(result["installed"])
+        self.assertTrue(result["compatible"])
+        self.assertFalse(result["running"])
+        self.assertEqual(result["version"], "1.6.5")
+        self.assertEqual(result["source"], "bundled_helper")
+
     def test_detects_desktop_app_from_bundle_metadata(self):
         with tempfile.TemporaryDirectory() as temporary:
             app = Path(temporary) / "ChatGPT.app"
