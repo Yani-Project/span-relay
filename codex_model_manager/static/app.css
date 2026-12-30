@@ -6539,6 +6539,11 @@ html[data-theme="dark"] .vpn-activity-search input {
   cursor: pointer;
 }
 
+.vpn-head-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
 .vpn-head-logout:hover:not(:disabled) {
   border-color: var(--line-strong);
   color: var(--green);

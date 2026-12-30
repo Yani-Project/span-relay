@@ -81,7 +81,7 @@ python3 -m span_relay \
 
 macOS 桌面版内置 Python、WebKit 原生窗口和管理台静态资源，日常使用不要求本机安装 Python、PyInstaller 或打开终端。源码仓库不提交二进制安装包；维护者本地打包后会在 `dist/` 生成当前版本的 Apple Silicon 个人内置安装包：
 
-- `Span Relay-0.18.13-personal-macOS-arm64.pkg`：推荐的个人内置版。安装一次即可得到 `Span Relay.app` 和内置 VPN 辅助核心，不需要另外安装蓝海 App。
+- `Span Relay-0.18.14-personal-macOS-arm64.pkg`：推荐的个人内置版。安装一次即可得到 `Span Relay.app` 和内置 VPN 辅助核心，不需要另外安装蓝海 App。
 
 安装后请只从 `/Applications/Span Relay.app` 启动。`dist/` 不保留解包后的 `.app` 副本，避免 macOS 将工作区构建产物和已安装应用同时收录，导致启动台/Spotlight 出现多个 Span Relay 图标。
 
@@ -112,7 +112,7 @@ python3 -m span_relay --health-check
   "healthy": true,
   "status_code": 200,
   "latency_ms": 2,
-  "version": "0.18.13",
+  "version": "0.18.14",
   "message": "Span Relay 本机转发服务正常"
 }
 ```

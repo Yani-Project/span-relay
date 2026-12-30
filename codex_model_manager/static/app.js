@@ -410,6 +410,7 @@
     vpnLatencyBtn: $("vpnLatencyBtn"),
     vpnLogoutBtn: $("vpnLogoutBtn"),
     vpnSettingsBtn: $("vpnSettingsBtn"),
+    vpnOfficialSiteBtn: $("vpnOfficialSiteBtn"),
     vpnSettingsModal: $("vpnSettingsModal"),
     vpnSettingAutoConnect: $("vpnSettingAutoConnect"),
     vpnSettingKeepConnected: $("vpnSettingKeepConnected"),
@@ -1213,7 +1214,7 @@
                 unavailable ? " unavailable" : ""
               }" data-provider-cid="${esc(provider._cid)}">
                 <span class="provider-icon has-logo">
-                  <img src="/static/workbuddy-logo.png?v=0.18.13" alt="">
+                  <img src="/static/workbuddy-logo.png?v=0.18.14" alt="">
                 </span>
                 <div class="provider-setting-copy">
                   <strong>${esc(provider.name || "WorkBuddy")}</strong>
@@ -1239,7 +1240,7 @@
           workbuddyAvailable ? "" : " unavailable"
         }">
           <span class="provider-icon has-logo">
-            <img src="/static/workbuddy-logo.png?v=0.18.13" alt="">
+            <img src="/static/workbuddy-logo.png?v=0.18.14" alt="">
           </span>
           <div class="provider-setting-copy">
             <strong>WorkBuddy</strong>
@@ -1388,7 +1389,7 @@
         </div>
         <div class="model-setting-row auto-dispatch-row">
           <span class="provider-icon auto-dispatch-logo">
-            <img src="/static/logo.png?v=0.18.13" alt="Span Relay">
+            <img src="/static/logo.png?v=0.18.14" alt="Span Relay">
           </span>
           <div class="model-setting-copy">
             <strong>${tr(AUTO_MODEL_NAME)}</strong>
@@ -2977,6 +2978,21 @@
       }
     } catch (error) {
       toast(error.message || "无法打开蓝海加速页面", "error");
+    }
+  }
+
+  async function openVpnOfficialSite() {
+    try {
+      const response = await api(
+        "/api/vpn/open-official-site",
+        "POST",
+        {}
+      );
+      if (!response.opened) {
+        toast("无法打开蓝海加速官网", "error");
+      }
+    } catch (error) {
+      toast(error.message || "无法打开蓝海加速官网", "error");
     }
   }
 
@@ -4688,6 +4704,10 @@
       }
     });
     els.vpnSettingsBtn.addEventListener("click", openVpnSettingsModal);
+    els.vpnOfficialSiteBtn.addEventListener(
+      "click",
+      openVpnOfficialSite
+    );
     els.vpnSettingsModal.addEventListener("click", (event) => {
       const target = event.target;
       if (!(target instanceof Element)) return;

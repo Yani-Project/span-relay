@@ -38,6 +38,7 @@ CONTENT_TYPES = {
     ".png": "image/png",
     ".jpg": "image/jpeg",
 }
+VPN_OFFICIAL_SITE_URL = "https://app.lanhai.in:7779/"
 
 
 def _settings_for_response(
@@ -638,6 +639,7 @@ class ManagerHandler(BaseHTTPRequestHandler):
             "/api/vpn/connections/close-all",
             "/api/vpn/open-registration",
             "/api/vpn/settings",
+            "/api/vpn/open-official-site",
         ):
             self._error(HTTPStatus.NOT_FOUND, "接口不存在")
             return
@@ -862,6 +864,16 @@ class ManagerHandler(BaseHTTPRequestHandler):
                 self._send_json(
                     HTTPStatus.OK,
                     {"ok": True, "vpn_settings": vpn_settings},
+                )
+                return
+            if path == "/api/vpn/open-official-site":
+                threading.Timer(
+                    0.2,
+                    lambda: webbrowser.open(VPN_OFFICIAL_SITE_URL),
+                ).start()
+                self._send_json(
+                    HTTPStatus.OK,
+                    {"ok": True, "opened": True},
                 )
                 return
             if path == "/api/test-model":

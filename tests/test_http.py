@@ -137,7 +137,7 @@ class ManagerHTTPTests(unittest.TestCase):
         self.assertIn('id="settingsPage"', html)
         self.assertIn('id="sponsorPage"', html)
         self.assertIn('data-page="sponsor"', html)
-        self.assertIn('/static/sponsor-code.jpg?v=0.18.13', html)
+        self.assertIn('/static/sponsor-code.jpg?v=0.18.14', html)
         self.assertLess(
             html.index('data-page="sponsor"'),
             html.index('data-page="help"'),
@@ -1119,6 +1119,23 @@ class ManagerHTTPTests(unittest.TestCase):
         self.assertEqual(registration["status"], 200)
         self.assertTrue(json.loads(registration["raw"])["opened"])
         self.assertEqual(opener.calls, 1)
+
+        with patch(
+            "codex_model_manager.server.threading.Timer"
+        ) as timer_class, patch(
+            "codex_model_manager.server.webbrowser.open"
+        ) as open_browser:
+            official = self.request(
+                "POST",
+                "/api/vpn/open-official-site",
+                {},
+                headers,
+            )
+            self.assertEqual(official["status"], 200)
+            timer_class.call_args.args[1]()
+            open_browser.assert_called_once_with(
+                "https://app.lanhai.in:7779/"
+            )
 
 
 if __name__ == "__main__":
