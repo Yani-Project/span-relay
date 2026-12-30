@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the private, self-contained macOS Span Relay installer.
 
-The personal installer embeds a version-pinned third-party VPN core. Do not
+The self-contained installer embeds a version-pinned third-party VPN core. Do not
 publish the resulting package or commit the extracted core without the
 required distribution permission.
 """
@@ -71,7 +71,7 @@ def main() -> int:
     parser.add_argument(
         "--output",
         type=Path,
-        help="Destination personal PKG",
+        help="Destination macOS PKG",
     )
     args = parser.parse_args()
 
@@ -92,7 +92,7 @@ def main() -> int:
         if args.output is not None
         else ROOT
         / "dist"
-        / f"Span Relay-{project_version}-personal-macOS-arm64.pkg"
+        / f"Span Relay-{project_version}-macOS-arm64.pkg"
     ).resolve()
     if app_version(app) != project_version:
         raise SystemExit("Span Relay.app version does not match project version")
